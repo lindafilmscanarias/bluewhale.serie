@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="es-ES">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="robots" content="noindex,nofollow">
+<title>BLUEWHALE PROJECT — Una serie original</title>
+<meta name="description" content="Una cámara perdida. Una puerta que se abre al otro lado. Recorre la serie y descubre cómo se hizo BLUEWHALE PROJECT.">
+<meta property="og:title" content="BLUEWHALE PROJECT — Una serie original">
+<meta property="og:description" content="No hagas ruido. Eso los altera.">
+<meta property="og:image" content="portada.jpg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="bluewhale.css">
+
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+<symbol id="tail" viewBox="0 0 320 236">
+ <path fill="currentColor" fill-rule="evenodd" d="M5 80C15 67 52 68 86 76C139 87 183 114 218 101C242 92 254 73 248 62C242 49 220 50 222 21C222 14 226 7 232 2C227 25 252 22 258 36C262 44 259 54 259 54C270 27 293 44 314 24C318 50 300 63 279 63C265 63 260 65 257 79C246 140 220 175 179 188L169 179C196 174 229 153 240 129C219 157 191 170 163 174L155 167C189 165 217 150 232 128C208 152 184 160 148 161C136 151 124 146 111 150C140 148 157 188 186 197C189 206 205 216 201 221C191 229 157 218 141 205C121 189 122 163 101 155C70 143 77 119 61 102C50 91 23 85 5 80ZM104 127A6.5 6.5 0 1 0 104 140A6.5 6.5 0 1 0 104 127ZM102 130A2.2 2.2 0 1 1 102 134.4A2.2 2.2 0 1 1 102 130Z"/>
+ <path fill="currentColor" d="M4 86C25 92 48 94 58 105C73 125 64 145 100 161L106 167C71 159 56 138 51 109C52 144 72 163 110 172L113 178C70 169 44 147 36 102C38 148 65 177 116 183L119 189C62 182 29 146 22 99C23 151 57 187 122 194L126 199C60 195 16 153 11 94C9 145 44 199 128 203C83 211 37 179 20 154C9 136 0 109 4 86ZM49 181C58 188 68 193 80 197C61 199 73 226 60 222C48 218 45 196 49 181Z"/>
+</symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M20.5 5.3a5.6 5.6 0 0 0-8 .1L12 6l-.6-.6a5.6 5.6 0 0 0-8 7.9L12 21l8.5-7.8a5.6 5.6 0 0 0 0-7.9Z"/></symbol>
+<symbol id="ig" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.5" cy="6.7" r=".65" fill="currentColor"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M5 4c0-1.6 1.4-2.2 2.5-1.5l13 8c1.2.7 1.2 2.3 0 3l-13 8C6.4 22.2 5 21.6 5 20Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="clap" viewBox="0 0 24 24"><path d="M3 11 2 6.7c-.2-1 .4-1.6 1.3-1.8l15.3-3.1c1-.2 1.5.4 1.7 1.2l.6 3.5L3 10.1V20a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-9.9H3ZM6 4.5l3.75 4M12 3.25l3.75 4"/></symbol>
+<symbol id="tape" viewBox="0 0 36 22"><rect x="1" y="1" width="34" height="20" rx="1"/><path d="M6 20l2-4h20l2 4M9 5h18a3.5 3.5 0 1 1 0 7H9A3.5 3.5 0 1 1 9 5Z"/><path d="M9 5a3.5 3.5 0 1 1 0 7m18-7a3.5 3.5 0 1 0 0 7"/></symbol>
+<symbol id="bat" viewBox="0 0 34 16"><path d="M1 1h29v14H1Zm32 4v6"/><path d="M4 4h6v8H4zm8 0h6v8h-6zm8 0h6v8h-6z" stroke="none" fill="currentColor"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m4 8 8 8 8-8"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+<symbol id="arr" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7"/></symbol>
+<symbol id="outside" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+<symbol id="split" viewBox="0 0 24 24"><path d="M12 2v20M9 5H2v14h7m6 0h7V5h-7M8 10l-2 2 2 2m8-4 2 2-2 2"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-16v20m4-14v8m4-6v4"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M1 10h22M1 14h22"/></symbol>
+<symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zm0 11h7v7H3zM14 3h7v7h-7zm0 11h7v7h-7z"/></symbol>
+<symbol id="list" viewBox="0 0 24 24"><path d="M7 5h14M7 12h14M7 19h14M3 5h.2M3 12h.2M3 19h.2"/></symbol>
+</svg>
+<a href="#serie" class="skip">Ir a los episodios</a>
+<header class="mast" id="barra">
+ <div class="bar-top">
+  <button type="button" class="burger" aria-controls="nav" aria-expanded="false" aria-label="Menú" title="Menú"><svg class="ic"><use href="#menu"/></svg></button>
+  <a class="brand" href="#inicio" aria-label="Bluewhale Project, inicio">BLUEWHALE</a>
+  <div class="mast-right">
+   <button id="bar-find" aria-label="Buscar en el archivo" title="Buscar" aria-expanded="false" aria-controls="finder"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.3" cy="10.3" r="7.5"/><path d="m16 16 6 6"/></svg></button>
+   <button id="bar-saved" aria-label="Apoya la serie" title="Apoya la serie"><svg class="ic"><use href="#heart"/></svg></button>
+   <button id="sound-toggle" aria-pressed="false" aria-label="Activar sonido" title="Activar sonido"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span>Sonido</span></button>
+   <a class="launch-room" href="#sala" aria-label="Sala de cintas" title="Sala de cintas"><svg class="ic"><use href="#tape"/></svg></a>
+  </div>
+ </div>
+ <div class="drawer" id="drawer" hidden>
+  <nav id="nav" aria-label="Principal" hidden>
+   <a href="#serie">Episodios</a><a href="#sala" class="launch-room">Sala de cintas</a><a href="#proceso">Cómo se hizo</a><a href="#pistas">El sonido del túnel</a><a href="#participa">Participa</a><a href="#apoya">Apoya la serie</a><a href="#equipo">Equipo</a>
+  </nav>
+  <div id="finder" hidden><label for="query">Buscar en el archivo</label><input id="query" type="search" autocomplete="off" placeholder="Episodio, pista, escena…" aria-controls="results"><div id="results"></div></div>
+ </div>
+ <button id="bar-play"><img src="media/puerta.webp" alt=""><b>Ver avance</b><span>EP. 05</span><svg class="ic" viewBox="0 0 24 24"><path d="M5 2 21 12 5 22Z"/></svg></button>
+</header>
+<main>
+<section id="inicio" class="cinema" aria-label="Portada">
+ <svg class="bw-logo" aria-hidden="true"><use href="#tail"/></svg>
+ <div class="film-stills" aria-hidden="true"><img src="media/puerta.webp" class="exposed" alt="" fetchpriority="high"><video muted loop playsinline id="church" poster="media/puerta.webp" preload="auto" src="media/iglesia.mp4"></video></div>
+ <div class="cinema-titles">
+  
+  <h1><img src="letters.webp" alt="Bluewhale Project" width="3000" height="600" fetchpriority="high"></h1>
+  <p class="subtitle">Una serie original</p>
+ </div>
+  <div class="do">
+   <button id="start" aria-label="Ver avance del episodio 05" title="Ver avance del episodio 05"><svg class="ic" viewBox="0 0 72 88"><path d="M6 4 68 44 6 84Z"/></svg><span>Ver avance del episodio 05</span></button>
+   <button id="hero-heart" aria-label="Apoya la serie" title="Apoya la serie"><svg class="ic" viewBox="0 0 100 90"><path d="M50 85 12 47C-15 17 20-12 44 10L50 17 56 10C80-12 115 17 88 47Z"/></svg></button>
+  </div>
+ <div class="cinema-index">
+  <a href="#serie" class="cinema-down" aria-label="Explorar episodios"><svg class="ic" viewBox="0 0 48 78"><path d="M24 0v75M2 52l22 23 22-23"/></svg></a>
+  <div class="film-switch"><span id="counter" aria-live="polite">EP. 05 &nbsp; / &nbsp; 01:00</span><button id="still-toggle" aria-label="Pausar el fondo" title="Pausar el fondo"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+ </div>
+</section>
+<section class="chapter" id="serie">
+ <div class="wrap">
+  <div class="row"><h2><span class="num">01</span>La serie</h2>
+   <div class="series-actions"><a class="launch-room" id="series-room" href="#sala"><svg class="ic"><use href="#tape"/></svg>Entrar en la sala</a><div class="index-tools"><span>08 episodios</span><button aria-label="Ver en cuadrícula" aria-pressed="false" data-view="grid"><svg class="ic"><use href="#grid"/></svg></button><button aria-label="Ver en lista" aria-pressed="true" data-view="list"><svg class="ic"><use href="#list"/></svg></button></div></div>
+  </div>
+  <p class="lead">Una cámara perdida, una orden religiosa y una puerta que se abre al otro lado. Cuando Dani queda atrapado, Fede y Lu tienen que encontrarlo. <em>La cámara sigue grabando.</em></p>
+  <div id="archive" class="in-list">
+   <div id="archive-still"><button id="still-play"><img src="media/03.webp" loading="lazy" alt=""><b><svg class="ic"><use href="#play"/></svg></b></button><div id="still-meta"></div></div>
+   <div id="episodes" class="list"></div>
+  </div>
+  <div class="series-note"><p id="link-status">Avances de 4 segundos. Los episodios del 03 al 07 también están disponibles completos.</p><a class="text-btn" href="https://www.instagram.com/bluewhale.project_/" target="_blank" rel="noopener noreferrer"><svg class="ic"><use href="#ig"/></svg>@bluewhale.project_ <svg class="ic"><use href="#outside"/></svg></a></div>
+ </div>
+</section>
+<section id="juego" class="game-banner">
+ <div class="wrap">
+  <span class="kicker"><svg class="ic"><use href="#tape"/></svg>Experiencia 3D</span>
+  <h2>Sala de cintas</h2>
+  <p>Tres cintas, una caja cerrada y una vela junto al televisor. Apaga la lámpara. Hay alguien detrás de ti.</p>
+  <a class="btn red launch-room" href="#sala">Entrar en la sala <svg class="ic"><use href="#arr"/></svg></a>
+ </div>
+</section>
+<section id="proceso" class="chapter">
+ <div class="wrap">
+  <h2><span class="num">02</span>Cómo se hizo</h2>
+  <!-- RODAJE -->
+<div class="rodaje" id="rodaje">
+ <div class="reel-title">
+  <div>
+   <div class="kicker" id="fx-kicker">Antes y después &nbsp; / &nbsp; Efectos visuales</div>
+   <h3 id="fx-name">La iglesia al otro lado.</h3>
+  </div>
+  <div class="side-copy">
+   <p id="fx-text">Fíjate en lo que se ve por la puerta de la cocina.</p>
+   <button id="fx-episode" class="text-btn"></button>
+  </div>
+ </div>
+ <div id="fx-scroll" role="group" aria-label="Elegir una toma de efectos visuales"></div>
+ <div id="fx-guide">
+  <p id="fx-how">Arrastra la línea para ver la misma toma sin efectos a la izquierda y con efectos a la derecha.</p>
+  <div id="fx-mode" role="group" aria-label="Qué versión quieres ver">
+   <button type="button" data-cut="100" aria-pressed="false">Solo rodaje</button>
+   <button type="button" data-cut="50" aria-pressed="true">Mitad y mitad</button>
+   <button type="button" data-cut="0" aria-pressed="false">Solo resultado</button>
+  </div>
+ </div>
+ <div id="fx-lens">
+  <div id="fx-clip">
+   <img id="fx-poster" alt="">
+   <video id="fx-source" hidden playsinline muted loop preload="none" disablepictureinpicture></video>
+   <canvas id="fx-canvas" role="img" aria-label="Antes y después de aplicar los efectos visuales"></canvas>
+   <span id="fx-label-a">Sin efectos</span>
+   <span id="fx-label-b">Con efectos</span>
+   <div id="fx-knob"><b><svg class="ic" viewBox="0 0 30 18"><path d="m8 3-6 6 6 6m14-12 6 6-6 6M2 9h10m6 0h10"/></svg></b></div>
+   <input type="range" min="0" max="100" step="0.1" value="50" id="fx-wipe" aria-label="Posición de la línea divisoria" aria-describedby="fx-how">
+  </div>
+ </div>
+ <div class="fx-foot">
+  <button id="fx-play" aria-label="Reproducir"><svg class="ic"><use href="#play"/></svg></button>
+  <input id="fx-time" type="range" value="0" min="0" max="4" step="0.001" aria-label="Tiempo de la toma">
+  <output for="fx-time" id="fx-clock"></output>
+  <button id="fx-expand" aria-label="Pantalla completa"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+ </div>
+ <div id="fx-notice" role="status"></div>
+</div>
+  <div class="reel-title make-title">
+    <div><div class="kicker">Blender &nbsp; / &nbsp; Sala de cintas</div><h3>Del modelo a la luz.</h3></div>
+    <div class="side-copy"><p>Desliza la línea sobre el escritorio. Fíjate en el cristal del televisor, las vetas de la madera y la luz que deja la lámpara en el corcho.</p><a class="text-btn launch-room" href="#sala">Explorar el modelo en 3D <svg class="ic"><use href="#outside"/></svg></a></div>
+  </div>
+  <div id="desglose"></div>
+  <div class="reel-title">
+   <div>
+    <div class="kicker">Episodio 05 &nbsp;/&nbsp; Atrapados</div>
+    <h3>¿Qué había detrás de esa puerta?</h3>
+   </div>
+   <div class="side-copy">
+    <p>La cámara se aparta del grifo de la cocina. Siete segundos después, algo ocupa el hueco de la puerta.</p>
+    <button class="text-btn" id="reveal5" aria-controls="secret5" aria-expanded="false">Revelar la escena del 05 <svg class="ic"><use href="#down"/></svg></button>
+   </div>
+  </div>
+  <div id="secret5" hidden>
+   <div class="scene-pair">
+    <button data-shot5="54"><img loading="lazy" src="media/grifo.webp" alt="Grifo de la cocina"><span>00:54 &nbsp; El grifo</span></button>
+    <button data-shot5="61"><img loading="lazy" src="media/umbral.webp" alt="Iglesia vista a través de la puerta"><span>01:01 &nbsp; La iglesia</span></button>
+   </div>
+   <small>La puerta en dos momentos de la historia.</small>
+   <button class="text-btn" id="watch-cut"><svg class="ic"><use href="#play"/></svg>Ver la escena en el 05</button>
+  </div>
+  <div class="row process-links"><button class="text-btn" id="return5">Ver el avance del 05 <svg class="ic"><use href="#arr"/></svg></button><button class="text-btn preview" id="vote">Elegir el próximo desglose <svg class="ic"><use href="#arr"/></svg></button></div>
+ </div>
+</section>
+<section id="pistas" class="chapter">
+ <div class="wrap">
+  <h2><span class="num">03</span>Pistas</h2>
+  <div class="reel-title">
+   <div>
+    <div class="kicker">Pista del equipo &nbsp;/&nbsp; 07 + 08</div>
+    <h3 id="clue-title">El sonido del túnel</h3>
+   </div>
+   <div class="side-copy">
+    <p id="clue-intro">En la puerta, alguien pide silencio. En el túnel se escucha algo. ¿Por qué están tan pendientes del sonido?</p>
+    <button class="text-btn" id="reveal8" aria-controls="secret8" aria-expanded="false">Revelar la conversación del 08 <svg class="ic"><use href="#down"/></svg></button>
+   </div>
+  </div>
+  <div class="clue-grid">
+   <article><span class="kicker">EP. 07 &nbsp; / &nbsp; 00:19 – 00:23</span>
+    <h4>La advertencia</h4>
+    <p>Un oído pegado a la madera. «No hagas ruido. Eso los altera».</p>
+    <button class="text-btn" id="listen7"><svg class="ic"><use href="#play"/></svg><span>Abrir la puerta · 07</span></button>
+   </article>
+   <article><span class="kicker">EP. 08 &nbsp; / &nbsp; EL TÚNEL</span>
+    <h4>Los tambores</h4>
+    <p id="dark">Fede y Lu se esconden en el túnel. A lo lejos se oye un ritmo que los guía.</p>
+    <div id="secret8" hidden>
+     <p>[Suenan tambores.] «Cuando paren los tambores, lo van a matar». «¿Cómo sabés eso?» «Porque así se abre la puerta».</p>
+     <small class="preview">Diálogo de guion pendiente de cotejar con el corte final.</small>
+    </div>
+    <button class="text-btn" id="listen8"><svg class="ic"><use href="#play"/></svg><span>Buscar el 08 en Instagram</span></button>
+   </article>
+  </div>
+  <button class="btn preview" id="idea">Dejar una teoría <svg class="ic"><use href="#arr"/></svg></button>
+ </div>
+</section>
+<section id="participa" class="chapter">
+ <div class="wrap">
+  <h2><span class="num">04</span>Participa</h2>
+  <div class="co-actions">
+   <button id="co-write" class="co-action preview">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 4zm1-7h.1m3.9 0h.1m3.9 0h.1"/></svg>
+    <strong>Deja una teoría</strong><span>¿Has visto algo que se nos haya escapado? Marca el segundo exacto.</span><svg class="ic"><use href="#arr"/></svg>
+   </button>
+   <button id="votacion" class="co-action preview">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16v-6h3v6zm6 0V4h3v12zm6 0v-4h3v4z"/></svg>
+    <strong>Vota el próximo desglose</strong><span>Elige qué parte del rodaje quieres ver por dentro.</span><svg class="ic"><use href="#arr"/></svg>
+   </button>
+   <button id="co-join" class="co-action">
+    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v2m1-12h6m-3-3v6"/></svg>
+    <strong>Quiero colaborar</strong><span>Cuéntanos qué haces y cómo te imaginas en el equipo.</span><svg class="ic"><use href="#arr"/></svg>
+   </button>
+  </div>
+  <p class="co-note preview">Prueba privada · Las teorías y los votos quedan en este dispositivo.</p>
+ </div>
+</section>
+<section id="apoya" class="chapter">
+ <div class="wrap">
+  <h2><span class="num">05</span>Apoya la serie</h2>
+  <div class="co-funding">
+   <div>
+    <span class="co-label">Campaña en preparación</span>
+    <h3>Ayúdanos a rodar<br>el próximo episodio.</h3>
+    <p>La próxima cinta empieza detrás de las cámaras. Sigue los preparativos del rodaje y entérate de cuándo se abre la campaña.</p>
+    <a class="btn red" href="https://www.instagram.com/bluewhale.project_/" target="_blank" rel="noopener noreferrer"><svg class="ic"><use href="#ig"/></svg>Seguir en Instagram<svg class="ic"><use href="#outside"/></svg></a>
+   </div>
+   <div class="co-expenses">
+    <h4>¿A qué destinaremos las aportaciones?</h4>
+    <div><svg class="ic"><use href="#clap"/></svg>Rodaje</div>
+    <div><svg class="ic"><use href="#split"/></svg>Efectos visuales</div>
+    <div><svg class="ic"><use href="#sound"/></svg>Sonido</div>
+    <p>Antes de que empiece la campaña podrás consultar el objetivo de financiación, el presupuesto y las condiciones. Aún no se admiten aportaciones.</p>
+   </div>
+  </div>
+ </div>
+</section>
+<section class="chapter" id="equipo">
+ <div class="wrap">
+  <h2><span class="num">06</span>Equipo y contacto</h2>
+  <div class="co-cols">
+   <div>
+    <h3>Producción y prensa</h3>
+    <a href="https://www.instagram.com/bluewhale.project_/" class="co-insta" target="_blank" rel="noopener noreferrer"><svg class="ic"><use href="#ig"/></svg>@bluewhale.project_<svg class="ic"><use href="#outside"/></svg></a>
+    <div class="preview">
+     <h3>Créditos</h3>
+     <p class="co-note">Borrador privado · Pendiente de confirmación</p>
+     <dl>
+      <dt>Guion</dt><dd>Luciano Ciaglia y Dani Ballesteros</dd>
+      <dt>Montaje</dt><dd>Llorka Prod</dd>
+      <dt>Reparto</dt><dd>Fede Mühlenberg, Dani Ballesteros y Luciano Ciaglia</dd>
+      <dt>Agradecimientos</dt><dd>Street Media y Pxnchx</dd>
+     </dl>
+    </div>
+   </div>
+   <div>
+    <h3>Preguntas frecuentes</h3>
+    <details>
+     <summary>¿Tengo que registrarme?</summary>
+     <p>Puedes ver los avances y explorar la sala sin registrarte. Instagram puede pedirte que inicies sesión al visitar el perfil.</p>
+    </details>
+    <details>
+     <summary>¿Qué puedo hacer en la sala?</summary>
+     <p>Busca las tres cintas del escritorio y ajusta la imagen del televisor para abrir la caja. Puedes dibujar con rotuladores, encender la vela y apagar la lámpara para explorar el otro lado de la habitación.</p>
+    </details>
+    <details id="co-rules">
+     <summary>Condiciones de participación</summary>
+     <p>Usa un alias, respeta a las demás personas y marca si revelas algo de la trama. Las teorías del público se revisan antes de publicarse. Para denunciar una o pedir su retirada, escríbenos por Instagram.</p>
+     <p>El voto elige qué proceso se muestra primero. El guion lo decide el equipo.</p>
+     <p class="preview">En esta prueba, puedes ensayar la revisión y retirar tu texto en «Mis teorías». Nada se publica ni se envía al equipo.</p>
+    </details>
+    <details>
+     <summary>¿Qué pasa si no se alcanza el objetivo?</summary>
+     <p>La campaña aún no ha empezado. Antes de abrirla, el equipo explicará quién recibirá las aportaciones y cómo se gestionarán las devoluciones si no se alcanza el objetivo.</p>
+    </details>
+    <details id="co-privacy">
+     <summary>Privacidad y datos guardados</summary>
+     
+     <p class="preview">Las teorías y el voto de prueba se guardan en este navegador. Si borras los datos del sitio también se eliminan.</p>
+     <p>La sala guarda tus hallazgos y tus dibujos en este navegador. Puedes reiniciar el juego desde la ayuda y borrar los trazos de cada superficie en «Pintar».</p><p>La propuesta de colaboración se prepara en tu dispositivo. Si decides mandarla por Instagram, se aplican las condiciones de esa plataforma.</p>
+    </details>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+<footer id="co-footer">
+ <div class="wrap">
+  <a class="brand" href="#inicio" aria-label="Bluewhale Project, volver al inicio"><span>BLUEWHALE<small>PROJECT</small></span></a>
+  <span>Fin de la cinta</span>
+  <a href="#inicio">Volver arriba <svg class="ic"><use href="#arr"/></svg></a>
+ </div>
+</footer>
+<dialog id="co-theory" class="community preview" aria-labelledby="co-title">
+ <button class="co-close" data-close type="button" aria-label="Cerrar"><svg class="ic"><use href="#cross"/></svg></button>
+ <span class="co-label">Ensayo privado · Solo en este dispositivo</span>
+ <h2 id="co-title">Deja una teoría</h2>
+ <form id="co-theoryform" autocomplete="off">
+  <div class="co-where">
+   <label>Episodio<select name="episode" id="co-episode"></select></label>
+   <label>Min. y seg.<input id="co-time" name="time" type="text" placeholder="00:00" maxlength="6" required pattern="[0-9]{1,3}:[0-5][0-9]" title="Usa el formato 00:00"></label>
+  </div>
+  <label>Alias<input name="alias" maxlength="28" required pattern=".*\S.*" placeholder="Tu seudónimo"></label>
+  <label>Tu teoría<textarea name="story" rows="4" maxlength="1000" required placeholder="En este segundo me llamó la atención…"></textarea></label>
+  <label class="co-check"><input type="checkbox" name="reveal">Mi teoría contiene revelaciones</label>
+  <p>Simula el envío a revisión. Tu texto no se envía al equipo ni se publica.</p>
+  <button class="btn red" type="submit">Guardar para revisión local</button>
+ </form>
+ <p id="co-written" role="status"></p>
+ <button class="co-link" type="button" id="co-toggle">Mis teorías</button>
+ <div id="co-mine" hidden></div>
+</dialog>
+<dialog id="co-vote" class="community preview" aria-labelledby="co-vote-title">
+ <button class="co-close" data-close type="button" aria-label="Cerrar"><svg class="ic"><use href="#cross"/></svg></button>
+ <span class="co-label">Ensayo privado · Solo en este dispositivo</span>
+ <h2 id="co-vote-title">¿Qué quieres ver primero?</h2>
+ <p>La votación oficial aún no ha comenzado. Prueba a elegir el próximo desglose sin enviar un voto real.</p>
+ <div class="co-choice">
+  <button data-choice="7"><svg class="ic"><use href="#clap"/></svg>La vagoneta del 07</button>
+  <button data-choice="8"><svg class="ic"><use href="#sound"/></svg>El sonido del 08</button>
+ </div>
+ <p id="co-voted" role="status"></p>
+</dialog>
+<dialog id="co-collab" class="community" aria-labelledby="co-collab-title">
+ <button class="co-close" data-close type="button" aria-label="Cerrar"><svg class="ic"><use href="#cross"/></svg></button>
+ <span class="co-label">Contacto privado</span>
+ <h2 id="co-collab-title">Únete al equipo</h2>
+ <p>Prepara tu mensaje y envíalo por privado a producción desde tu cuenta de Instagram. La web no guarda ni envía estos datos.</p>
+ <form id="co-collabform" autocomplete="off">
+  <label>Área<select name="area"><option>Interpretación</option><option>Sonido</option><option>Montaje</option><option>Efectos visuales</option><option>Otra especialidad</option></select></label>
+  <label>Propuesta breve<textarea name="proposal" rows="4" required maxlength="600" placeholder="¿Qué te gustaría hacer en la próxima cinta?"></textarea></label>
+  <label>Contacto privado<input name="contact" maxlength="100" value="Por este chat de Instagram" required pattern=".*\S.*"></label>
+  <label>Enlace a tus trabajos (opcional)<input name="works" type="url" pattern="https?://.+" title="Usa un enlace que empiece por https:// o http://" placeholder="https://" maxlength="240"></label>
+  <button class="btn red" type="submit">Preparar mensaje <svg class="ic"><use href="#arr"/></svg></button>
+ </form>
+ <div id="co-copy" hidden>
+  <label>Mensaje para producción<textarea id="co-dm" readonly rows="7"></textarea></label>
+  <button class="btn red" id="co-clipboard">Copiar mensaje</button>
+  <p role="status" id="co-copied"></p>
+  <a class="btn" href="https://www.instagram.com/bluewhale.project_/" target="_blank" rel="noopener noreferrer">Abrir Instagram <svg class="ic"><use href="#outside"/></svg></a>
+  <button class="co-link" id="co-edit">Editar propuesta</button>
+ </div>
+</dialog>
+<dialog id="player" aria-labelledby="playerTitle">
+ <button class="close-x" data-close aria-label="Cerrar el reproductor"><svg class="ic"><use href="#cross"/></svg></button>
+ <div id="viewer"></div>
+</dialog>
+<dialog id="room" aria-label="Sala de cintas"></dialog>
+<script src="serie.js"></script>
+<script src="reproductor.js"></script>
+<script src="room3d/live.js"></script>
+<script src="sala.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
