@@ -26,7 +26,8 @@
     }
     nav.querySelectorAll('a').forEach(a=>add(a.textContent,()=>a.click(),'↗'));
     if(!term)return;
-    add('Sala de cintas',()=>window.openRoom(),'Entrar','armario llave cruz pizarra mesa habitación vela pista lámpara');
+    add('Participa en la serie',()=>window.openCasting(),'Casting','casting enviar fotos vídeos perfil rodaje reparto actuar papel');
+    add('Sala de cintas',()=>window.openRoom(),'Entrar','casete cintas teléfono fotos sobre lupa pizarra mesa habitación vela pista lámpara');
     Array.from(document.querySelectorAll('#fx-scroll button')).forEach(b=>add(b.innerText,()=>{window.goToSection('rodaje');b.click()},'Antes y después','efectos visuales rodaje'));
     if(!result.childElementCount)result.textContent='No hay coincidencias. Prueba con «puerta» o «iglesia».';
  }
@@ -86,6 +87,8 @@
  let still=3;
  const film=$('#church'),toggleFilm=$('#still-toggle');
  let moving=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ film.autoplay=moving;
+ let visibleFilm=true;
  const updateFilm=()=>{
     const active=true;
     film.classList.toggle('screening',active);
@@ -93,14 +96,20 @@
     $('.cinema').classList.toggle('motion-off',!moving);
     toggleFilm.innerHTML=moving?'<svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>':icon('play');
     toggleFilm.title=moving?'Pausar el fondo':'Reproducir el fondo';toggleFilm.setAttribute('aria-label',toggleFilm.title);
-    if(active && moving && !document.hidden && !document.querySelector('dialog[open]') && scrollY<innerHeight){
+    const showing=active && visibleFilm && !document.hidden && !document.querySelector('dialog[open]');
+    window.foley?.home(showing&&!film.dataset.stopped);
+    if(showing && moving){
       if(film.paused)film.play().catch(()=>{});
     }else if(!film.paused)film.pause();
  };
- toggleFilm.onclick=()=>{moving=!moving;updateFilm()};
+ toggleFilm.onclick=()=>{moving=!moving;film.dataset.stopped=moving?'':'1';film.autoplay=moving;updateFilm()};
+ $('#hear-intro').addEventListener('click',()=>{film.dataset.stopped='';updateFilm()});
+ const recover=()=>{if(moving && film.paused && visibleFilm)updateFilm()};
+ document.addEventListener('click',recover);
+ addEventListener('pageshow',updateFilm);
  new MutationObserver(updateFilm).observe(document.body,{attributes:true,attributeFilter:['open'],subtree:true});
  document.addEventListener('visibilitychange',updateFilm);
- new IntersectionObserver(updateFilm).observe(film);
+ new IntersectionObserver(entries=>{visibleFilm=entries.at(-1).isIntersecting;updateFilm()},{threshold:.01}).observe($('#inicio'));
  const scrollFx=()=>{
     $('.mast').classList.toggle('scrolled',scrollY>45);
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&scrollY<innerHeight*1.1){
@@ -197,7 +206,7 @@
     const url=new URL(location.href);url.hash='';url.searchParams.set('ep',ep);url.searchParams.set('t',Math.floor(sec));
     if(options.full)url.searchParams.set('full','1');else url.searchParams.set('full','0');
     showURL(url);
-    window.playerOpen(ep,sec,{sound:window.foley?.enabled ?? false,...options});
+    window.playerOpen(ep,sec,{sound:window.foley?.enabled ?? true,...options});
     player.scrollTop=0;
  };
  function enterRoom(){
@@ -269,11 +278,17 @@ window.pares=[["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96],
  const pairs=window.pares.filter(([key])=>items[key]);
  const section=document.getElementById('rodaje');
  if(!pairs.length){section.hidden=true;return}
- // Un único MP4 guarda cada pareja lado a lado. El canvas muestra la misma muestra temporal en los dos lados.
- const clip=get('clip'),screen=get('canvas'),v=get('source'),ctx=screen.getContext('2d',{alpha:false}),wipe=get('wipe'),btn=get('play'),full=get('expand'),r=get('time');
- const pad=n=>String(n).padStart(2,'0');
- let current=-1,w,h,rate,frames,base,visible=false,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches,raf=-1,last=-1,ready=false;
- get('scroll').innerHTML=pairs.map(([key],i)=>`<button class="scene-step" aria-pressed="false"><img src="${asset('media/fx-'+key+'.webp')}" alt="" loading="lazy"><span>${items[key][0]}</span></button>`).join('');
+ // El MP4 contiene ambos planos, uno junto al otro. Un solo reloj y un único
+ // decodificador evitan que las dos tomas se desincronicen durante el arrastre.
+ const clip=get('clip'),screen=get('canvas'),result=get('result'),v=get('source');
+ const a=screen.getContext('2d',{alpha:false}),b=result.getContext('2d',{alpha:false});
+ const wipe=get('wipe'),knob=get('knob'),leftLabel=get('label-a'),rightLabel=get('label-b');
+ const btn=get('play'),full=get('expand'),r=get('time'),clock=get('clock'),notice=get('notice');
+ const pad=n=>String(n).padStart(2,'0'), seconds=t=>t.toFixed(2).replace('.',',');
+ const videoFrames=!!(v.requestVideoFrameCallback&&v.cancelVideoFrameCallback);
+ let current=-1,w,h,rate,frames,base,visible=false,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let frameRequest=null,rendered=-1,ready=false,pendingSeek=null,lastTick=-100,active=false;
+ get('scroll').innerHTML=pairs.map(([key],i)=>`<button type="button" class="scene-step" aria-pressed="false"><img src="${asset('media/fx-'+key+'.webp')}" alt="" loading="lazy"><span>${items[key][0]}</span></button>`).join('');
  const tabs=[...get('scroll').children],modes=[...get('mode').children];
  const normalGuide=get('how').textContent;
  function episodeLink(ep,second){
@@ -284,106 +299,227 @@ window.pares=[["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96],
     button.innerHTML=label+' <svg class="ic"><use href="#arr"/></svg>';
     button.onclick=()=>window.watch(ep,source.full?second:0,{full:!!source.full,play:true});
  }
- function compare(value){
-   wipe.value=value;
-   split(true);
+
+ // Arrastrar cambia solo la máscara y la posición del tirador. Nunca lee
+ // fotogramas, busca en el MP4 ni recalcula medidas en cada pointermove.
+ let previous=-1;
+ function split(sound=false){
+   const value=wipe.valueAsNumber,near=Math.round(value);
+   if(wipe.hidden)return;
+   screen.style.clipPath='inset(0 '+(100-value)+'% 0 0)';
+   knob.style.transform='translate3d('+value+'%,0,0)';
+   if(near!==previous){
+     previous=near;
+     wipe.setAttribute('aria-valuetext',near+' % '+leftLabel.textContent+', '+(100-near)+' % '+rightLabel.textContent);
+     leftLabel.hidden=near<24;
+     rightLabel.hidden=near>76;
+   }
+   for(const mode of modes){
+     const active=+mode.dataset.cut===value;
+     if(mode.getAttribute('aria-pressed')!==String(active))mode.setAttribute('aria-pressed',String(active));
+   }
+   if(sound&&performance.now()-lastTick>110){
+     lastTick=performance.now();
+     window.foley?.hit('scrub',value/100-.5,.55);
+   }
+ }
+ function compare(value,sound=true){
+   wipe.value=Math.max(0,Math.min(100,value));
+   split(sound);
  }
  modes.forEach(b=>b.onclick=()=>compare(+b.dataset.cut));
-
+ window.bindComparison(clip,knob,wipe,split);
  function show(){
-    const active=!v.paused;
-    btn.setAttribute('aria-label',active?'Pausar':'Reproducir');
-    btn.innerHTML=active?'<svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>':'<svg class="ic"><use href="#play"/></svg>';
+   const playing=!v.paused&&!v.error;
+   btn.setAttribute('aria-label',playing?'Pausar':'Reproducir');
+   btn.innerHTML=playing?'<svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>':'<svg class="ic"><use href="#play"/></svg>';
  }
- function paint(){
-    if(!ready||v.readyState<2||v.seeking)return;
-    const x=Math.round(w*wipe.valueAsNumber/100);
-    if(x>0)ctx.drawImage(v,0,0,x,h,0,0,x,h);
-    if(w>x)ctx.drawImage(v,w+x,0,w-x,h,x,0,w-x,h);
-    screen.style.opacity=1;
-    const t=Math.floor(v.currentTime*rate+.0001);
-    r.value=v.currentTime;
-    get('clock').textContent=(t/rate).toFixed(2).replace('.',',')+' / '+(frames/rate).toFixed(2).replace('.',',')+' s';
+ function setClock(frame){
+   r.value=frame;
+   const val=seconds(frame/rate);
+   r.setAttribute('aria-valuetext',val+' segundos');
+   clock.textContent=val+' / '+seconds(frames/rate)+' s';
  }
- function loop(){
-    cancelAnimationFrame(raf);paint();
-    if(!v.paused)raf=requestAnimationFrame(loop);
+ function render(time){
+   if(!active||v.readyState<2||v.seeking||!v.videoWidth||pendingSeek!==null)return;
+   const frame=Math.min(frames-1,Math.floor(time*rate+.001));
+   if(frame===rendered)return;
+   if(!ready){
+     w=screen.width=result.width=v.videoWidth/2;
+     h=screen.height=result.height=v.videoHeight;
+     if(!a||!b){
+       // El vídeo de fondo también permite ver el resultado en navegadores sin canvas.
+       get('poster').hidden=leftLabel.hidden=wipe.hidden=knob.hidden=get('guide').hidden=true;
+       notice.textContent='Este navegador solo permite ver el resultado.';
+     }
+   }
+   if(a&&b){
+     a.drawImage(v,0,0,w,h,0,0,w,h);
+     b.drawImage(v,w,0,w,h,0,0,w,h);
+     if(!ready)screen.style.opacity=result.style.opacity=1;
+   }
+   ready=true;
+   rendered=frame;
+   setClock(frame);
+ }
+ function stopFrames(){
+   if(frameRequest===null)return;
+   if(videoFrames)v.cancelVideoFrameCallback(frameRequest);
+   else cancelAnimationFrame(frameRequest);
+   frameRequest=null;
+ }
+ function queueFrame(){
+   if(frameRequest!==null||v.paused||!active)return;
+   frameRequest=videoFrames?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
+ }
+ function tick(_,info){
+   frameRequest=null;
+   render(info?.mediaTime??v.currentTime);
+   queueFrame();
  }
  function load(){
-   if(v.getAttribute('src')===base)return;
-   v.preload='auto';v.src=base;v.load();
+   if(v.getAttribute('src')===base&&!v.error)return;
+   v.preload='auto';
+   v.src=base;
+   v.load();
+ }
+ function play(){
+   notice.textContent='';
+   load();
+   v.play()?.catch(e=>{
+     if(e.name==='AbortError'||!auto||!active)return;
+     if(e.name==='NotAllowedError')notice.textContent='Pulsa el botón de reproducción para iniciar la toma.';
+     show();
+   });
  }
  function check(){
-    if(!visible||document.hidden||document.querySelector('dialog[open]')){v.pause();return}
-    load();
-    if(auto && v.paused)v.play().catch(()=>show());
- }
- function split(sound=false){
-   const value=wipe.valueAsNumber;
-   clip.style.setProperty('--pos',value+'%');
-   const a=get('label-a'),b=get('label-b');
-   wipe.setAttribute('aria-valuetext',Math.round(value)+' % '+a.textContent+', '+(100-Math.round(value))+' % '+b.textContent);
-   a.hidden=value<24;b.hidden=value>76;
-   get('knob').hidden=value===0||value===100;
-   modes.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.cut===value)));
-   paint();
-   if(sound&&performance.now()-last>85){last=performance.now();window.foley?.hit('scrub',value/100-.5,.7)}
+   active=visible&&!document.hidden&&!document.querySelector('dialog[open]');
+   if(!active){
+     stopFrames();
+     v.pause();
+     return;
+   }
+   load();
+   if(auto&&v.paused)play();
+   else if(v.paused)render(v.currentTime);
+   else queueFrame();
  }
  function pick(i){
-    if(i===current)return;
-    const [key,x,y,f,n]=pairs[i],data=items[key];
-    const [,title,description,ep,second,left='Sin efectos',right='Con efectos',guide=normalGuide,kicker='Antes y después   /   Efectos visuales']=data;
-    current=i;w=x;h=y;rate=f;frames=n;
-    tabs.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
-    const rail=get('scroll');
-    rail.scrollLeft=tabs[i].offsetLeft-(rail.clientWidth-tabs[i].offsetWidth)/2;
-    get('name').textContent=title;
-    get('text').textContent=description;
-    episodeLink(ep,second);
-    get('kicker').textContent=kicker;
-    get('how').textContent=guide;
-    get('label-a').textContent=left;get('label-b').textContent=right;
-    modes[0].textContent=key==='aparicion'?'Solo A':'Solo rodaje';
-    modes[2].textContent=key==='aparicion'?'Solo B':'Solo resultado';
-    screen.setAttribute('aria-label',data[0]+' · '+left+' a la izquierda y '+right+' a la derecha');
-    v.pause();ready=false;
-    screen.width=w;screen.height=h;screen.style.opacity=0;
-    clip.style.setProperty('--aspect',w/h);get('poster').src=asset('media/fx-'+key+'.webp');
-    base=asset('media/fx-'+key+'.mp4');
-    wipe.value=key==='cocina'?25:50;split();
-    get('notice').textContent='';
-    r.max=(frames-1)/rate;r.value=0;
-    get('clock').textContent='0,00 / '+(frames/rate).toFixed(2).replace('.',',')+' s';
-    show();check();
+   if(i===current){
+     if(v.error){auto=true;check()}
+     return;
+   }
+   const [key,x,y,f,n]=pairs[i],data=items[key];
+   const [,title,description,ep,second,left='Sin efectos',right='Con efectos',guide=normalGuide,kicker='Antes y después   /   Efectos visuales']=data;
+   stopFrames();
+   v.pause();
+   current=i;w=x;h=y;rate=f;frames=n;
+   tabs.forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)));
+   const rail=get('scroll');
+   rail.scrollLeft=tabs[i].offsetLeft-(rail.clientWidth-tabs[i].offsetWidth)/2;
+   get('name').textContent=title;
+   get('text').textContent=description;
+   episodeLink(ep,second);
+   get('kicker').textContent=kicker;
+   get('how').textContent=guide;
+   leftLabel.textContent=left;rightLabel.textContent=right;
+   modes[0].textContent=key==='aparicion'?'Solo A':'Solo rodaje';
+   modes[2].textContent=key==='aparicion'?'Solo B':'Solo resultado';
+   screen.setAttribute('aria-label',data[0]+' · '+left+' a la izquierda y '+right+' a la derecha');
+   ready=false;
+   rendered=previous=-1;
+   pendingSeek=null;
+   screen.style.opacity=result.style.opacity=0;
+   clip.style.setProperty('--aspect',w/h);
+   get('poster').src=asset('media/fx-'+key+'.webp');
+   base=asset('media/fx-'+key+'.mp4');
+   compare(key==='cocina'?25:50,false);
+   notice.textContent='';
+   r.max=frames-1;
+   setClock(0);
+   show();
+   check();
  }
- v.onloadeddata=()=>{
-   if(!v.videoWidth||!v.videoHeight)return;
-   // Admite también las copias ligeras de las tomas de rodaje.
-   w=screen.width=v.videoWidth/2;h=screen.height=v.videoHeight;
-   ready=true;
-   if(pairs[current][0]==='cocina'&&v.paused)v.currentTime=3.3334;
-   paint();
+
+ // Dejar que el decodificador termine una búsqueda antes de pedir la última
+ // posición del dedo. Importante cuando el teléfono accede al vídeo por red.
+ function seek(){
+   if(pendingSeek===null||v.seeking||v.readyState<1)return;
+   const target=pendingSeek;
+   pendingSeek=null;
+   v.currentTime=(target+.01)/rate;
+ }
+ r.oninput=()=>{
+   auto=false;
+   v.pause();
+   load();
+   pendingSeek=r.valueAsNumber;
+   setClock(pendingSeek);
+   seek();
  };
- v.onseeked=paint;v.onplay=()=>{show();loop()};
- v.onpause=()=>{show();cancelAnimationFrame(raf);paint()};
- v.onerror=()=>{get('notice').textContent='No se pudo leer este par de vídeos en el navegador.'};
+ v.onloadedmetadata=()=>{
+   if(pendingSeek===null&&!auto&&pairs[current][0]==='cocina')pendingSeek=Math.round(rate*10/3);
+   seek();
+ };
+ v.onseeked=()=>{
+   if(pendingSeek!==null){seek();return}
+   render(v.currentTime);
+   queueFrame();
+ };
+ v.onloadeddata=v.oncanplay=()=>{
+   if(!ready||v.paused)render(v.currentTime);
+   queueFrame();
+ };
+ v.onplay=()=>{show();queueFrame()};
+ v.onpause=()=>{
+   show();
+   stopFrames();
+   render(v.currentTime);
+   if(!v.paused)queueFrame();
+ };
+ v.onerror=()=>{
+   stopFrames();
+   notice.textContent='La toma no se ha cargado. Pulsa reproducir para volver a intentarlo.';
+   show();
+ };
  v.muted=true;v.loop=true;v.playsInline=true;
  tabs.forEach((el,i)=>el.onclick=()=>pick(i));
- wipe.oninput=()=>split(true);
- const move=t=>{
-   load();auto=false;v.pause();
-   v.currentTime=Math.max(0,Math.min((frames-1)/rate,t));
-   paint();
+ btn.onclick=()=>{
+   auto=v.paused||!!v.error;
+   if(auto)play();
+   else v.pause();
  };
- r.oninput=()=>move(r.valueAsNumber);
- btn.onclick=()=>{auto=v.paused;if(auto){load();v.play().catch(show)}else v.pause()};
+ function updateFull(){
+   const expanded=section.classList.contains('expanded');
+   const open=expanded||document.fullscreenElement===section;
+   full.setAttribute('aria-label',open?'Salir de pantalla completa':'Pantalla completa');
+   full.setAttribute('aria-pressed',String(open));
+   // En iPhone, la vista ampliada conserva nuestros controles de comparación.
+   // Al salir se recupera el punto de lectura aun si cambia la orientación.
+   if(expanded)full.focus({preventScroll:true});
+ }
+ function closeFull(){
+   if(!section.classList.contains('expanded'))return;
+   section.classList.remove('expanded');
+   updateFull();
+   get('lens').scrollIntoView({block:'center',behavior:'instant'});
+ }
  full.onclick=async()=>{
-    if(document.fullscreenElement){await document.exitFullscreen();return}
-    if(section.classList.contains('expanded')){section.classList.remove('expanded');return}
-    if(section.requestFullscreen)try{await section.requestFullscreen();return}catch{}
-    section.classList.add('expanded');
+   if(document.fullscreenElement===section){await document.exitFullscreen();return}
+   if(section.classList.contains('expanded')){closeFull();return}
+   if(section.requestFullscreen)try{await section.requestFullscreen();return}catch{}
+   section.classList.add('expanded');
+   updateFull();
  };
- document.addEventListener('keydown',e=>{if(e.key==='Escape')section.classList.remove('expanded')});
+ document.addEventListener('fullscreenchange',updateFull);
+ document.addEventListener('keydown',e=>{
+   if(!section.classList.contains('expanded'))return;
+   if(e.key==='Escape')closeFull();
+   if(e.key==='Tab'&&(e.shiftKey?e.target===wipe:e.target===full)){
+     e.preventDefault();
+     (e.shiftKey?full:wipe).focus({preventScroll:true});
+   }
+ });
  window.showFX=key=>{
     const i=pairs.findIndex(([id])=>id===key);
     if(i<0)return false;

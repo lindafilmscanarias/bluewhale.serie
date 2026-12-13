@@ -98,7 +98,7 @@
    function size(){
      const w=room.clientWidth,h=room.clientHeight;
      if(!w||!h)return;
-     const width=w/h<.95?Math.min(w*1.25,h*1.28):Math.min(w*1.06,h*1.99);
+     const width=Number(node.closest('.g-stage')?.style.getPropertyValue('--desk-width'))||w;
      const px=room.classList.contains('live3d')?3390/width:1;
      node.style.setProperty('--vc-tap',px*44+'px');node.style.setProperty('--vc-font',px*(w<670?11.8:13)+'px');
    }
@@ -140,468 +140,528 @@
 
 ;
 
-/* room3d/rear.js */
-/* Cámara del reverso. Los mapas guardan (1/z − 1/5,5) / (1/3 − 1/5,5),
-   calculado en Cycles con la misma óptica que el color. El HTML de fondo
-   sigue siendo la alternativa si el dispositivo no admite WebGL 2. */
+/* casete.js */
+/* FIJO / 03. Grabador de sobremesa y banda sonora sintética de dos caras.
+   El reloj y los subtítulos siguen funcionando aunque el usuario haya silenciado la sala. */
 (() => {
-  'use strict';
-  const vertex = `#version 300 es
-    precision highp float;
-    out vec2 uv;
-    void main() {
-      vec2 p = vec2(gl_VertexID == 1 ? 2. : 0., gl_VertexID == 2 ? 2. : 0.);
-      gl_Position = vec4(p * 2. - 1., 0., 1.);
-      uv = vec2(p.x, 1. - p.y);
-    }`;
-  const fragment = `#version 300 es
-    precision highp float;
-    in vec2 uv;
-    out vec4 rgb;
-    uniform sampler2D photograph;
-    uniform sampler2D depth;
-    uniform sampler2D emptyHook;
-    uniform bool found;
-    uniform vec2 shift;
-    vec2 photographUV(vec2 p) {
-      // Proyección inversa de una traslación XY respecto al plano de la pared.
-      // El borde exterior se ancla gradualmente para no estirar el decorado.
-      vec2 edge = min(p, 1. - p);
-      vec2 d = shift * smoothstep(vec2(0.), vec2(.036, .064), edge);
-      float z0 = texture(depth, p).r;
-      float z1 = texture(depth, p + z0 * d).r;
-      float z2 = texture(depth, p + z1 * d).r;
-      float z = mix(z2, (z1 + z2) * .5, smoothstep(.012,.065,abs(z1-z2)));
-      // Si dos puntos se proyectan sobre el mismo píxel, prevalece el más cercano.
-      float nearer = texture(depth, p + d * min(1.,z + .34)).r;
-      float test = texture(depth, p + d * nearer).r;
-      if (nearer > z && abs(nearer-test) < .024) z = test;
-      return p + z * d;
-    }
-    void main() {
-      vec2 p = photographUV(uv);
-      vec3 color = texture(photograph,p).rgb;
-      if (found) {
-        // Mismo plano de cámara, misma iluminación, gancho sin llave.
-        vec2 q = p * vec2(1920.,1080.) - vec2(1200.,304.);
-        vec2 edge = min(q, vec2(94.,132.)-q);
-        float mask = smoothstep(0.,6.,min(edge.x,edge.y));
-        if(mask > 0.) color = mix(color,texture(emptyHook,q/vec2(94.,132.)).rgb,mask);
-      }
-      rgb = vec4(color,1.);
-    }`;
-  const unit = n => Number.isFinite(n) ? Math.min(1, Math.max(-1, n)) : 0;
-  window.rearLens = function rearLens(canvas, asset) {
-    canvas.style.opacity = '0';
-    const paths = ['reverso.webp','reverso-z.webp','abierto.webp','abierto-z.webp','sin-llave.webp'];
-    const cache = new Map();
-    let gl = null, program, shift, found, active = false, failed = false, lost = false;
-    let open = false, key = false, x = 0, y = 0, frame = 0;
-    let shown = '';
-    function hide() {
-      shown = '';
-      canvas.style.opacity = '0';
-    }
-    function stop() {
-      active = false;
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-      hide();
-    }
-    function release() {
-      if (gl && !lost) {
-        for (const t of cache.values()) if (t.texture) gl.deleteTexture(t.texture);
-        if (program) gl.deleteProgram(program);
-      }
-      cache.clear();
-      program = null;
-    }
-    function fail() {
-      failed = true;
-      stop();
-      release();
-    }
-    function contextLost(e) {
-      e.preventDefault();
-      lost = true;
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-      hide();
-      release();
-    }
-    function contextRestored() {
-      lost = false;
-      if (active) paint(open,key,x,y);
-    }
-    canvas.addEventListener('webglcontextlost',contextLost);
-    canvas.addEventListener('webglcontextrestored',contextRestored);
-    function init() {
-      gl = canvas.getContext('webgl2',{
-        alpha:false, depth:false, stencil:false, antialias:false,
-        preserveDrawingBuffer:false, powerPreference:'low-power'
-      });
-      if (!gl) return false;
-      program = gl.createProgram();
-      for (const [type, source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader,source);
-        gl.compileShader(shader);
-        gl.attachShader(program,shader);
-        gl.deleteShader(shader);
-      }
-      gl.linkProgram(program);
-      if (!gl.getProgramParameter(program,gl.LINK_STATUS)) return false;
-      gl.useProgram(program);
-      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-      shift = gl.getUniformLocation(program,'shift');
-      found = gl.getUniformLocation(program,'found');
-      ['photograph','depth','emptyHook'].forEach((name,i) => {
-        gl.uniform1i(gl.getUniformLocation(program,name),i);
-      });
-      return true;
-    }
-    function image(i) {
-      let item = cache.get(i);
-      if (item) return item.texture;
-      item = {texture:null};
-      cache.set(i,item);
-      const img = new Image();
-      img.onload = () => {
-        if (lost || failed || cache.get(i) !== item) return;
-        try {
-          const t = gl.createTexture();
-          gl.activeTexture(gl.TEXTURE0);
-          gl.bindTexture(gl.TEXTURE_2D,t);
-          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
-          if (gl.getError() !== gl.NO_ERROR) { gl.deleteTexture(t); fail(); return; }
-          item.texture = t;
-          schedule();
-        } catch { fail(); }
-      };
-      img.onerror = () => { if (cache.get(i) === item) item.error = true; };
-      img.src = asset(paths[i]);
-      return null;
-    }
-    function schedule() {
-      if (active && !lost && !failed && !frame) frame = requestAnimationFrame(draw);
-    }
-    function draw() {
-      frame = 0;
-      if (!active || lost || failed) return;
-      try {
-        const index = open ? 2 : 0;
-        const color = image(index), z = image(index+1), patch = key ? image(4) : color;
-        if (!color || !z || !patch) { hide(); return; }
-        // El tamaño CSS lo proporciona la escena, siempre con proporción 16:9.
-        const factor = Math.min(2,window.devicePixelRatio || 1);
-        const width = Math.min(1920, Math.max(640,Math.round((canvas.clientWidth || 1920)*factor/16)*16));
-        const height = width * 9 / 16;
-        const signature = [open,key,x,y,width].join('/');
-        if (signature === shown && canvas.width === width && canvas.height === height) return;
-        if (canvas.width !== width || canvas.height !== height) {
-          canvas.width = width;
-          canvas.height = height;
-        }
-        gl.viewport(0,0,width,height);
-        [color,z,patch].forEach((texture,i) => {
-          gl.activeTexture(gl.TEXTURE0+i);
-          gl.bindTexture(gl.TEXTURE_2D,texture);
-        });
-        gl.uniform2f(shift,9*x/1920,6*y/1080);
-        gl.uniform1i(found,key ? 1 : 0);
-        gl.drawArrays(gl.TRIANGLES,0,3);
-        if (!shown && gl.getError() !== gl.NO_ERROR) { fail(); return; }
-        shown = signature;
-        canvas.style.opacity = '1';
-      } catch { fail(); }
-    }
-    function paint(isOpen,hasKey,u,v) {
-      if (failed) return;
-      if (open !== !!isOpen || key !== !!hasKey) hide();
-      open = !!isOpen;
-      key = !!hasKey;
-      x = unit(u);
-      y = unit(v);
-      active = true;
-      if (lost) return;
-      try {
-        if (!program && !init()) { fail(); return; }
-        schedule();
-      } catch { fail(); }
-    }
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(schedule) : null;
-    observer?.observe(canvas);
-    return {
-      paint, stop,
-      dispose() {
-        observer?.disconnect();
-        canvas.removeEventListener('webglcontextlost',contextLost);
-        canvas.removeEventListener('webglcontextrestored',contextRestored);
-        fail();
-      }
-    };
-  };
+ 'use strict';
+ const rate=24000, tau=Math.PI*2;
+ const cuts=[
+   {seconds:7.2, cues:[
+     [0,'La línea da tono.'],
+     [.44,'Suena el teléfono.'],
+     [2.28,'Nadie descuelga.'],
+     [3.58,'Vuelve a sonar.'],
+     [5.36,'Se corta la llamada.'],
+     [6.43,'Un clic en la otra cara.']
+   ]},
+   {seconds:8.4, cues:[
+     [0,'Alguien descuelga.'],
+     [1.32,'Una respiración al otro lado.'],
+     [2.8,'Marcan un cero.'],
+     [3.44,'Otro cero. El número es 00.'],
+     [4.67,'Un golpe en la madera.'],
+     [5.29,'Dos golpes.'],
+     [5.91,'Tres golpes.'],
+     [6.92,'Se abre una trampilla.']
+   ]}
+ ];
+ function synth(side) {
+   const n=Math.floor(cuts[side].seconds*rate), data=new Float32Array(n);
+   let seed=97651+side;
+   const rand=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed/2147483648};
+   const ramp=(t,len,a,r)=>Math.min(1,t/a,(len-t)/r);
+   // Portadora de la línea, ruido de óxido y motor. Irregularidad de velocidad de la arrastradora.
+   for(let i=0,lo=0,s=0;i<n;i++){
+     const t=i/rate,x=rand();
+     lo+=.18*(x-lo);
+     s+=(1+.002*Math.sin(t*7)+.0013*Math.sin(t*97))/rate;
+     data[i]=ramp(t,n/rate,.016,.06)*(.011*(x-lo)+.037*lo+.007*Math.sin(tau*99.8*s)+.0065*Math.sin(tau*149.3*s));
+   }
+   function tone(start,len,hz,vol,rise=.01,release=.06,fall=0,vibrato=0,mod=0) {
+     const a=Math.round(start*rate),b=Math.min(n,a+Math.round(len*rate));
+     let phase=rand()*tau;
+     for(let i=a;i<b;i++){
+       const t=(i-a)/rate;
+       phase+=tau/rate*(hz+vibrato*Math.sin(16*t)+hz*.00096*Math.sin(48*t));
+       data[i]+=vol*Math.sin(phase)*ramp(t,len,rise,release)*Math.exp(-t*fall)*(mod?.65+.35*Math.cos(tau*t*mod):1);
+     }
+   }
+   function friction(start,len,level,bright=.35,fall=0,rise=.008) {
+     const a=Math.round(start*rate),b=Math.min(n,a+Math.round(len*rate));
+     let low=0,fast=0;
+     for(let i=a;i<b;i++){
+       const t=(i-a)/rate;
+       fast+=bright*(rand()-fast);low+=bright*.14*(fast-low);
+       data[i]+=(fast-low)*ramp(t,len,rise,Math.min(.2,len*.5))*level*Math.exp(-t*fall);
+     }
+   }
+   function click(t,v=1){
+     tone(t,.093,521,.19*v,.001,.04,45);
+     tone(t+.004,.14,176,.2*v,.002,.075,22);
+     friction(t,.064,.62*v,.68,49,.001);
+     friction(t+.051,.034,.28*v,.64,92,.001);
+   }
+   click(.014,.56);
+   for(let i=0;i<36;i++)friction(.09+(cuts[side].seconds-.27)*(rand()+1)*.5,.018,.036,.89,120,.001);
+   if(!side) {
+     for(const t of [.44,3.58]){
+       // Timbres de centralita ecualizados por el auricular, con resonancia mecánica detrás.
+       tone(t,1.55,425,.151,.02,.081,0,.7,24);
+       tone(t,1.55,450,.049,.03,.096,.06,.33);
+       tone(t,1.55,850,.019,.02,.106,0,.7,24);
+       for(let j=0;j<13;j++){
+         const base=j%2?1247:981,v=.040+.011*rand();
+         tone(t+.115*j,.41,base,v,.001,.18,12);
+         tone(t+.115*j,.25,base*1.41,.4*v,.001,.12,21);
+         friction(t+.115*j,.054,.044,.6,68,.002);
+       }
+     }
+     click(5.35,.86);
+     for(const t of [5.5,5.91,6.32])tone(t,.202,425,.097,.012,.02);
+     friction(6.52,.46,.12,.17,1,.04);
+     click(6.87,1.1);click(7,.42);
+   } else {
+     click(.175,.74);
+     tone(.23,1.14,425,.078,.032,.21,0,.96,2);
+     tone(.29,6.9,113.1,.053,1.5,1.3,0,1.41);
+     tone(.28,6.9,116.3,.047,1.5,1.2,0,.54);
+     tone(.44,5.61,481,.008,1.19,1.74,0,8.7);
+     friction(1.13,1.34,.23,.102,0,.42);
+     friction(1.59,1.12,.074,.29,.26,.27);
+     for(const t of [2.8,3.44]){
+       click(t-.01,.31);
+       for(const f of [941,1336])tone(t,.31,f,.097,.006,.02,0,.59);
+     }
+     friction(3.92,.62,.27,.12,1.85,.29);
+     for(const t of [4.67,5.29,5.91]){
+       friction(t,.15,.64,.31,27,.001);
+       for(const [f,v] of [[136,.29],[223,.125],[391,.117],[507,.064],[930,.024]]) {
+         for(const [delay,gain] of [[0,1],[.053,.21],[.103,.09],[.217,.047]]){
+           tone(t+delay,.48,f,v*gain,.002,.28,10+f/48,.74);
+         }
+       }
+     }
+     friction(6.92,.62,.31,.14,.12,.1);
+     for(let i=0;i<18;i++)tone(6.97+i*.029,.071,376+i*12,.09,.003,.02,38,7);
+     click(7.5);click(7.57,.79);click(8.13,.91);
+   }
+   // Retorno breve de la habitación. Medidor derivado de la señal, también cuando se silencia.
+   const levels=[];
+   for(let j=0;j<n;j+=600){
+     let sum=0;
+     for(let i=j;i<j+600&&i<n;i++){
+       const x=data[i]+(i>1551?data[i-1551]*.162+data[i-1241]*.074:0);
+       data[i]=Math.tanh(x*1.16);
+       sum+=data[i]**2;
+     }
+     levels.push(Math.min(1,Math.sqrt(sum/600)*8.6));
+   }
+   return {data,levels};
+ }
+ // Se generan solo al abrir el objeto. Saturar el hilo de la interfaz al pulsar una tecla
+ // congelaría el giro y la reacción de los mandos en teléfonos de poca potencia.
+ const cache=[],loading=[];
+ function warmUp(side) {
+   if(loading[side])return loading[side];
+   loading[side]=new Promise(resolve=>{
+     let worker,url,timer,settled=false;
+     function finish(value){
+       if(settled)return;
+       settled=true;
+       clearTimeout(timer);
+       worker?.terminate();
+       if(url)URL.revokeObjectURL(url);
+       cache[side]=value||synth(side);
+       resolve();
+     }
+     try{
+       const body='const rate='+rate+',tau='+tau+',cuts='+JSON.stringify(cuts)+';\n'+synth.toString()+
+         '\nconst result=synth('+side+');postMessage(result,[result.data.buffer])';
+       url=URL.createObjectURL(new Blob([body],{type:'text/javascript'}));
+       worker=new Worker(url);
+       worker.onmessage=event=>finish(event.data);
+       worker.onerror=e=>{e.preventDefault();finish()};
+       timer=setTimeout(()=>finish(),4500);
+     }catch{timer=setTimeout(()=>finish(),10)}
+   });
+   return loading[side];
+ }
+ const icon=path=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg>';
+ const glyph={
+  play:icon('<path d="M5 3V21L21 12Z"/>'),
+  pause:icon('<path d="M5 4H10V20H5ZM14 4H19V20H14Z"/>'),
+  back:icon('<path fill="none" stroke="currentColor" stroke-width="2" d="M10 5 3 12l7 7M3 12H21"/>'),
+  tape:icon('<path fill="none" stroke="currentColor" stroke-width="1.7" d="M2 5h20v14H2zm4 14 1-3h10l1 3M7 9h10a2 2 0 0 1 0 4H7a2 2 0 0 1 0-4Zm0 0a2 2 0 1 1 0 4m10-4a2 2 0 1 0 0 4"/>'),
+  rew:icon('<path d="M12 5V19L1 12ZM23 5V19L12 12Z"/>'),
+  flip:icon('<path fill="none" stroke="currentColor" stroke-width="2" d="m6 11-4 4 4 4M2 15h15a4 4 0 0 0 0-8H6"/>')
+ };
+ function stamp(t){return '00:'+String(Math.floor(t)).padStart(2,'0')+'.'+Math.floor(t*10+.0001)%10}
+ window.bwCassette=(container,{unlocked=false,onSolved,onPlayTape,onBack}={})=>{
+   warmUp(0).then(()=>warmUp(1));
+   const wrap=document.createElement('div');
+   wrap.className='mc-shell';
+   wrap.innerHTML=`
+    <div class="mc-fit">
+      <section class="mc-deck" aria-label="Grabadora de casetes">
+        <div class="mc-fascia">
+          <span>BW <b>CR–03</b></span>
+          <div class="mc-meter" aria-hidden="true"><i></i></div>
+          <output aria-hidden="true">00:00.0</output>
+        </div>
+        <div class="mc-door">
+          <button type="button" class="mc-tape" data-mc="flip" aria-label="Girar a la cara B">
+            <img class="mc-model" alt="Casete rotulado a mano, Fijo 03" draggable="false">
+            <b>A</b><i class="mc-left"></i><i class="mc-right"></i>
+          </button>
+        </div>
+        <progress class="mc-progress" aria-label="Posición de la cinta" value="0" max="7.2"></progress>
+        <div class="mc-bank">
+           <button type="button" data-mc="rew">${glyph.rew}<span>Rebobinar</span></button>
+           <button type="button" data-mc="play">${glyph.play}<span>Reproducir</span></button>
+           <button type="button" data-mc="flip">${glyph.flip}<span>Girar a B</span></button>
+        </div>
+      </section>
+      <div class="mc-notes">
+        <div class="mc-rubric"><i></i> <span>Cara A</span> <b>•</b> <span>En pausa</span></div>
+        <p class="mc-caption" aria-live="polite" aria-atomic="true"></p>
+        <div class="mc-bottom">
+          <button type="button" data-mc="back">${glyph.back} Volver</button>
+          <button type="button" data-mc="next" hidden>${glyph.tape} Ver la cinta 00</button>
+        </div>
+      </div>
+    </div>`;
+   container.append(wrap);
+   const get=s=>wrap.querySelector(s);
+   const foley=window.foley,model=get('.mc-model'),tape=get('.mc-tape'),left=get('.mc-left'),right=get('.mc-right');
+   const rewind=get('[data-mc=rew]'),play=get('[data-mc=play]'),progress=get('.mc-progress'),time=get('output'),meter=get('.mc-meter i');
+   const sideLabel=get('.mc-rubric span'),status=get('.mc-rubric span:last-child'),caption=get('.mc-caption');
+   const flip=get('.mc-bank [data-mc=flip]'),next=get('[data-mc=next]');
+   const src=window.assets?.['casete.webp']||'casete.webp';
+   model.src=src;left.style.backgroundImage=right.style.backgroundImage='url("'+src+'")';
+   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+   let side=0, t=0, start=0, playing=false, queued=false, solved=!!unlocked, destroyed=false, lastState='';
+   let rewindAt=0,from=0,frame=0,lastPaint=-1,output=null,source=null,flipAnim,fallbackCtx;
+   const setText=(node,s)=>{if(node.textContent!==s)node.textContent=s};
+   function bus(){
+     if(foley?.bus)return foley.bus();
+     const Context=window.AudioContext||window.webkitAudioContext;
+     if(!Context)return null;
+     if(!fallbackCtx)fallbackCtx=new Context();
+     return {ctx:fallbackCtx,out:fallbackCtx.destination};
+   }
+   function paint(){
+     const cut=cuts[side],pct=t/cut.seconds;
+     const done=pct>=1,letter=side?'B':'A',other=side?'A':'B';
+     if(!reduced.matches){
+       left.style.transform='rotate('+(-920*pct-238*pct*pct)+'deg)';
+       right.style.transform='rotate('+(28-1430*pct+250*pct*pct)+'deg)';
+     }
+     const level=playing?(cache[side]?.levels[Math.floor(t*40)]||0):0;
+     meter.style.transform='scaleX('+(reduced.matches&&playing ? .42 : Math.ceil(level*12)/12)+')';
+     progress.value=t;setText(time,stamp(t));
+     const active=[side,rewindAt>0,queued,playing,done,t>0,solved].join('.');
+     if(active!==lastState){
+       lastState=active;
+       setText(status,queued?'Cargando':rewindAt?'Rebobinando':done?'Fin de cara':playing?'Reproduciendo':t>0?'Pausa':'Inicio');
+       setText(sideLabel,'Cara '+letter);
+       setText(tape.querySelector('b'),letter);
+       tape.setAttribute('aria-label','Girar a la cara '+other);
+       setText(flip.querySelector('span'),'Girar a '+other);
+       wrap.classList.toggle('mc-running',playing);
+       wrap.classList.toggle('mc-prompt',done&&!side);
+       rewind.classList.toggle('mc-pressed',!!rewindAt);
+       play.classList.toggle('mc-pressed',playing||queued);
+       const label=playing||queued?'Pausar':done?'Repetir':'Reproducir';
+       if(play.textContent!==label)play.innerHTML=(playing||queued?glyph.pause:glyph.play)+'<span>'+label+'</span>';
+       next.hidden=!solved;
+     }
+     let msg;
+     if(queued)msg='La cinta se pone en marcha.';
+     else if(rewindAt)msg='La cinta vuelve al principio.';
+     else if(done)msg=side?'La cinta sin etiqueta es la 00.':'Nadie contesta. Dale la vuelta al casete.';
+     else if(t>0||playing){
+       for(const [at,text] of cut.cues)if(t>=at)msg=text;
+     } else msg=side?'La otra cara tiene una grabación.':'Hay una llamada grabada en este casete.';
+     setText(caption,msg);
+   }
+   function stopAudio(){
+     if(!source)return;
+     const s=source,vol=output,now=s.context.currentTime;
+     vol.gain.cancelScheduledValues(now);
+     vol.gain.setTargetAtTime(0,now,.004);
+     try{s.stop(now+.023)}catch{}
+     source=output=null;
+   }
+   function startAudio(){
+     stopAudio();
+     if(!playing||!foley?.enabled)return;
+     try{
+       const channel=bus();
+       if(!channel)return;
+       const {ctx,out}=channel;
+       if(ctx.state!=='running')ctx.resume().catch(()=>{});
+       const data=cache[side].data;
+       const buffer=ctx.createBuffer(1,data.length,rate);
+       buffer.getChannelData(0).set(data);
+       const s=ctx.createBufferSource(),vol=ctx.createGain();
+       s.buffer=buffer;s.connect(vol);vol.connect(out);
+       vol.gain.setValueAtTime(0,ctx.currentTime);
+       vol.gain.linearRampToValueAtTime(.9,ctx.currentTime+.012);
+       s.onended=()=>{s.disconnect();vol.disconnect()};
+       s.start(0,t);
+       source=s;output=vol;
+     }catch{stopAudio()}
+   }
+   function halt(){
+     playing=queued=false;rewindAt=0;
+     cancelAnimationFrame(frame);frame=0;
+     stopAudio();
+   }
+   function advance(now){
+     if(destroyed)return;
+     if(rewindAt){
+        const u=Math.min(1,Math.max(0,(now-rewindAt)/570));
+        t=from*(1-u)**2;
+        if(u>=1){t=0;rewindAt=0;foley?.hit('cap')}
+     }else if(playing){
+       t=Math.min(cuts[side].seconds,Math.max(0,(now-start)/1000));
+       if(t>=cuts[side].seconds){
+         halt();
+         if(side&&!solved){solved=true;foley?.hit('signal');onSolved?.()}
+         else foley?.hit('cap');
+       }
+     }
+     if(destroyed)return;
+     if(now-lastPaint>=32||!playing&&!rewindAt){paint();lastPaint=now}
+     if(playing||rewindAt)frame=requestAnimationFrame(advance);
+   }
+   function toggle(){
+     if(playing||queued){halt();foley?.hit('pause');paint();return}
+     halt();
+     if(t>=cuts[side].seconds)t=0;
+     const target=side;
+     queued=true;
+     foley?.hit('play');
+     function begin(){
+       if(destroyed||!queued||side!==target)return;
+       queued=false;playing=true;
+       startAudio();
+       start=performance.now()-t*1000;
+       paint();frame=requestAnimationFrame(advance);
+     }
+     if(cache[side])begin();
+     else {
+       try{if(foley?.enabled)bus()?.ctx?.resume().catch(()=>{})}catch{}
+       paint();
+       warmUp(side).then(begin);
+     }
+   }
+   function turn(){
+     halt();
+     side=1-side;t=0;
+     progress.max=cuts[side].seconds;
+     foley?.hit('eject',.2,.73);
+     flipAnim?.cancel();
+     if(!reduced.matches&&tape.animate){
+       flipAnim=tape.animate([
+        {transform:'perspective(700px) translateZ(0) rotateY(0)'},{transform:'perspective(700px) translateZ(85px) rotateY(78deg)',filter:'brightness(.35)',offset:.42},
+        {transform:'perspective(700px) translateZ(85px) rotateY(-78deg)',filter:'brightness(.35)',offset:.43},
+        {transform:'perspective(700px) translateZ(0) rotateY(0)'}],{duration:570,easing:'cubic-bezier(.36,.1,.2,1)'});
+     }
+     paint();
+   }
+   wrap.addEventListener('click',ev=>{
+     const which=ev.target.closest('[data-mc]')?.dataset.mc;
+     if(which==='back'){halt();onBack?.()}
+     if(which==='flip')turn();
+     if(which==='play')toggle();
+     if(which==='next'&&solved){halt();onPlayTape?.()}
+     if(which==='rew'){
+       halt();foley?.hit('rew');
+       if(!reduced.matches&&t>.09){
+         rewindAt=performance.now();from=t;frame=requestAnimationFrame(advance);
+       }else t=0;
+       paint();
+     }
+   });
+   const visibility=()=>{if(document.hidden){halt();paint()}};
+   window.addEventListener('foleychange',startAudio);
+   document.addEventListener('visibilitychange',visibility);
+   paint();
+   return ()=>{
+     destroyed=true;
+     window.removeEventListener('foleychange',startAudio);
+     document.removeEventListener('visibilitychange',visibility);
+     halt();flipAnim?.cancel();wrap.remove();
+     fallbackCtx?.close().catch(()=>{});
+   };
+ };
 })();
 
 ;
 
-/* noche.js */
-/* Investigación en la pared de enfrente. Las coordenadas se refieren al encuadre de Blender. */
-(()=>{
-'use strict';
-window.createNight=(room,{get,save,go,play})=>{
- const asset=p=>window.assets?.[p]||p;
- const sound=(kind,pan=0)=>window.foley?.hit(kind,pan);
- const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- const scene=document.createElement('section');
- scene.id='night';scene.hidden=true;scene.setAttribute('aria-label','La puerta y el armario');
- const spots=[
-   ['cabinet','El archivador',.115,.396,.145,.32],
-   ['photo','La foto de la silla',.308,.595,.087,.104],
-   ['door','Llamar a la puerta',.520,.420,.148,.48],
-   ['key','Coger la llave',.65,.341,.06,.114],
-   ['wardrobe','Abrir el armario',.825,.436,.19,.52],
-   ['box','La caja de la ballena',.823,.41,.154,.115],
-   ['reels','Las bobinas',.82,.285,.148,.088],
-   ['cross','La cruz caída',.505,.867,.18,.108],
-   ['paper','Las hojas del suelo',.715,.877,.108,.094]
+/* mesa.js */
+/* Copias del sobre. La lupa lee el mismo archivo que la copia de papel. */
+(() => {
+ 'use strict';
+ const prints=[
+   {src:'media/iglesia.webp',caption:'El campanario',alt:'Una iglesia aislada en el campo.',look:'Alguien mira desde el balcón de la torre.',hint:'Mira arriba, junto a la aguja.',at:[.486,.213],radius:.092,
+    back:'Dani juró que el campanario estaba vacío. Volví a mirar la foto.',word:'EL FIJO'},
+   {src:'mesa-luz.webp',caption:'La silla vacía',alt:'Una vela encendida entre dos sillas vacías.',look:'La vela sigue encendida.',hint:'Busca la llama sobre la mesa de cristal.',at:[.459,.428],radius:.09,
+    back:'Calenté el papel junto a la vela. Las letras aparecieron solas.',word:'SONÓ'},
+   {src:'fijo.webp',caption:'La centralita',alt:'Un teléfono de disco con un pequeño piloto.',look:'El piloto se encendió a las dos de la mañana.',hint:'Busca una luz roja en el teléfono.',at:[.616,.607],radius:.09,
+    back:'Me despertó el teléfono. Nadie en casa tenía ese número.',word:'SIN CABLE'}
  ];
- const whale='<svg class="n-whale" viewBox="0 0 320 236" aria-hidden="true"><use href="#tail"/></svg>';
- const icon=d=>'<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>';
- const left=icon('M15 5l-7 7 7 7'),right=icon('M9 5l7 7-7 7');
- const lamp=icon('M3 4h11v4l-3 5v8H6v-8L3 8zM3 8h11m-8 5h5m8-6 2-1m-2 5h3m-3 4 2 1');
- scene.innerHTML=`
-   <div class="n-vista"><div class="n-plane">
-    <img alt="" class="n-bg" draggable="false"><img alt="" class="n-patch" hidden draggable="false">
-    <canvas class="n-depth" aria-hidden="true"></canvas>
-    <div class="n-beam"></div><div class="n-crack"></div>
-    ${spots.map(([k,label,x,y,w,h])=>`<button data-night="${k}" class="n-spot" aria-label="${label}" style="left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%"><i></i><span>${label}</span></button>`).join('')}
-   </div></div>
-   <div class="n-hud">
-    <div class="n-status"><button data-night="left" class="n-pan" aria-label="Mirar a la izquierda">${left}</button>
-    <span role="status"></span><button data-night="right" class="n-pan" aria-label="Mirar a la derecha">${right}</button></div>
-    <div class="n-actions"><button data-night="return">${icon('M7 3 2 8l5 5M3 8h11a6 6 0 1 1 0 12h-2')}Escritorio</button>
-    <button data-night="light" aria-pressed="true" aria-label="Linterna" title="Linterna">${lamp}<span>Linterna</span></button>
-    <button data-night="hint">${icon('M9 18h6m-5 3h4M8 15c0-3-3-3-3-7a7 7 0 0 1 14 0c0 4-3 4-3 7z')}<span>Una pista</span></button></div>
-   </div>
-   <div class="n-detail" hidden><div class="n-paper" role="group" aria-labelledby="n-name"></div></div>`;
- room.append(scene);
- const q=s=>scene.querySelector(s), b=k=>q('[data-night="'+k+'"]');
- const bg=q('.n-bg'),patch=q('.n-patch'),vista=q('.n-vista'),plane=q('.n-plane'),card=q('.n-detail'),sheet=q('.n-paper');
- let lens,active=false,lit=true,center=.5,overflow=0,beam=[.5,.57],drag=null,dist=0;
- let run=0,opening=false,knocks=0,last=0,backTo='',ready=false,focusTimer;
- const files={};
- function prepare(){
-   if(ready)return;
-   ready=true;
-   for(const name of ['reverso','abierto','giro1','giro2','giro3','giro4','sin-llave']){
-     const img=new Image();img.src=asset(name+'.webp');files[name]=img;
+ const icon=d=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
+ const right=icon('M4 12h16m-7-7 7 7-7 7');
+ const turn=icon('M5 5h14v4M5 16v3h14v-3M20 5l-3 3m3-3-3-3M5 19l3 3m-3-3 3-3M2 12h20');
+ const count=arr=>arr.filter(Boolean).length;
+ const picture=file=>window.assets?.[file]||file;
+ window.photoTable=(root,{game,save,returnToDesk,play,update})=>{
+   const s=game(), lit=()=>!!window.bwCandle?.isLit();
+   let index=s.print<3?s.print:0,back=false,pressed=false,active=0,raf=0,box=null;
+   root.innerHTML=`
+    <div class="pr-desk">
+     <div class="pr-stage">
+      <div class="pr-card">
+       <div class="pr-face">
+        <button class="pr-crop" type="button" aria-label="Buscar una pista. Mueve la lupa con el dedo o las flechas y pulsa para señalar.">
+         <img class="pr-image" alt="" draggable="false">
+         <span class="pr-mark" hidden></span><i class="pr-ring"><i></i></i>
+        </button>
+        <span class="pr-legend"></span><small class="pr-date"></small>
+       </div>
+       <button class="pr-back" type="button" tabindex="-1">
+        <span>ARCHIVO &nbsp; / &nbsp; BW</span>
+        <em></em><strong></strong><i>POSITIVO &nbsp; • &nbsp; 35 MM</i>
+       </button>
+      </div>
+     </div>
+     <section class="pr-file">
+      <div class="pr-refs"></div>
+      <h3></h3>
+      <p class="pr-desc" role="status"></p>
+      <div class="pr-picks" role="group" aria-label="Fotografías del sobre">${prints.map((p,i)=>`<button data-print="${i}" aria-label="${p.caption}"><img src="${picture(p.src)}" alt="" draggable="false"><span>0${i+1}</span></button>`).join('')}</div>
+      <div class="pr-actions"><button data-pr="flip">${turn} Girar foto</button><button data-pr="hint">Una pista</button></div>
+      <div class="pr-sum" hidden></div>
+      <button class="pr-next" hidden></button>
+     </section>
+    </div>`;
+   const q=sel=>root.querySelector(sel);
+   const img=q('.pr-image'), field=q('.pr-crop'), sheet=q('.pr-card'), lens=q('.pr-ring'), mark=q('.pr-mark'), status=q('.pr-desc'), next=q('.pr-next'), reverse=q('.pr-back'), glow=q('.pr-sum'), hint=q('[data-pr=hint]');
+   const audio=(key)=>window.foley?.hit(key,-.1,.88);
+   let pos=[.5,.57],hinted=false;
+   const clamp=x=>Math.max(0,Math.min(x,1));
+   function place(){
+     raf=0;if(!box||!box.width)return;
+     const [x,y]=pos,mag=2.55;
+     lens.style.transform='translate3d('+x*box.width+'px,'+y*box.height+'px,0) translate(-50%,-50%)';
+     lens.firstElementChild.style.transform='translate3d('+(-x*box.width*mag)+'px,'+(-y*box.height*mag)+'px,0)';
    }
-   patch.src=files['sin-llave'].src;
-   lens=window.rearLens?.(q('canvas'),asset);
- }
- function say(t){q('.n-status span').textContent=t}
- function counts(){return ['cross','photo','key','tape'].filter(k=>get()[k]).length}
- function summary(){
-   const s=get();
-   if(s.answered)return 'El armario · La puerta ha respondido a los tres golpes.';
-   if(!counts())return 'En la oscuridad puedes darte la vuelta. Hay algo en el suelo.';
-   return 'Al otro lado · '+[s.cross&&'Cruz',s.photo&&'Foto',s.key&&'Llave',s.tape&&'Cinta 00'].filter(Boolean).join(' · ');
- }
- function update(){
-   const s=get();
-   for(const [k] of spots){
-     const el=b(k);
-     el.hidden= k==='wardrobe'?!!s.open:['reels','box'].includes(k)?!s.open:k==='key'?!!s.key:false;
-     el.classList.toggle('picked',!!s[k]||k==='box'&&!!s.tape||k==='door'&&!!s.answered);
-     el.classList.remove('lit');
+   function position(x,y){
+     pos=[clamp(x),clamp(y)];if(!raf)raf=requestAnimationFrame(place);
    }
-   bg.src=files[s.open?'abierto':'reverso'].src;
-   patch.hidden=!s.key;
-   b('light').setAttribute('aria-pressed',String(lit));
-   scene.classList.toggle('flash',lit);
-   scene.classList.toggle('warm',!!window.bwCandle?.isLit());
-   scene.classList.toggle('answered',!!s.answered);
-   aim(...beam);
- }
- function aim(x,y){
-   beam=[clamp(x,0,1),clamp(y,0,1)];
-   plane.style.setProperty('--beam-x',beam[0]*100+'%');plane.style.setProperty('--beam-y',beam[1]*100+'%');
-   if(opening||!active)return;
-   lens?.paint(!!get().open,!!get().key,reduced.matches?0:beam[0]*2-1,reduced.matches?0:beam[1]*2-1);
- }
- function pan(x,transition=true){
-   const w=plane.offsetWidth;
-   const lim=overflow/(w||1);
-   center=clamp(x,.5-lim,.5+lim);
-   plane.style.transition=transition&&!reduced.matches?'left .44s cubic-bezier(.15,.83,.3,1)':'none';
-   plane.style.left=(vista.clientWidth/2-center*w)+'px';
-   b('left').disabled=center<=.5-lim+.001;
-   b('right').disabled=center>=.5+lim-.001;
- }
- function resize(){
-   if(!active)return;
-   const H=room.clientHeight,W=room.clientWidth,short=H<500;
-   const available=H-(short?78:121);
-   const width=Math.round(Math.min(W*2.7,Math.max(Math.min(W,H*1.72),available*16/9)));
-   plane.style.width=width+'px';
-   overflow=Math.max(0,(width-W)/2);
-   scene.classList.toggle('wide-scene',overflow>7);
-   pan(center,false);aim(...beam);
- }
- function show(on){
-   if(on===active)return;
-   run++;opening=false;drag=null;dist=0;knocks=0;
-   clearTimeout(focusTimer);active=on;scene.hidden=!on;
-   card.hidden=true;vista.inert=q('.n-hud').inert=false;
-   scene.classList.remove('opening','knock');
-   if(!on){lens?.stop();return}
-   prepare();center=.5;beam=[.505,.71];
-   update();resize();
-   say(get().answered?'Tres golpes desde el otro lado.':get().seen?'Devuelve los golpes en la puerta.':get().open?'Busca la ballena dentro del armario.':overflow>7?'Desliza para mirar a ambos lados.':'Hay algo en el suelo.');
-   if(!reduced.matches)vista.animate([{opacity:0,transform:'perspective(900px) rotateY(-12deg) translateX(6%) scale(1.13)'},{opacity:1,transform:'none'}],{duration:610,easing:'cubic-bezier(.18,.72,.24,1)'});
-   sound('next',.47);
- }
- function back(){
-   if(!active||card.hidden)return false;
-   card.hidden=true;
-   vista.inert=q('.n-hud').inert=false;
-   const target=b(backTo);
-   if(target&&!target.hidden)target.focus({preventScroll:true});
-   else b('hint').focus({preventScroll:true});
-   return true;
- }
- function note(title,body,more='',pic=''){
-   card.hidden=false;vista.inert=q('.n-hud').inert=true;
-   sheet.innerHTML=`<button data-night="close" aria-label="Cerrar la pista">${icon('M5 5l14 14m0-14L5 19')}</button>${pic}<div class="n-copy"><small>BLUEWHALE &nbsp; / &nbsp; ${counts()} DE 4</small><h3 id="n-name">${title}</h3><p>${body}</p><button class="n-go" data-night="${more[0]||'close'}">${more[1]||'Seguir buscando'}${right}</button></div>`;
-   if(!reduced.matches)sheet.animate([{opacity:0,transform:'translateY(12px) rotate(-1deg)'},{opacity:1,transform:'none'}],{duration:270,easing:'ease-out'});
-   q('.n-go').focus({preventScroll:true});
- }
- function point(k,msg){
-   clearTimeout(focusTimer);
-   q('.n-spot.lit')?.classList.remove('lit');
-   const [,,x,y]=spots.find(a=>a[0]===k);
-   pan(x);aim(x,y);
-   const button=b(k);
-   button.classList.add('lit');
-   focusTimer=setTimeout(()=>button.classList.remove('lit'),6500);
-   say(msg);
- }
- function hint(){
-   const s=get();
-   if(!s.cross)return point('cross','Mira la cruz del suelo.');
-   if(!s.photo)return point('photo','Dale la vuelta a la foto de la silla.');
-   if(!s.key)return point('key','Busca un brillo en la pared.');
-   if(!s.open)return point('wardrobe','Prueba la llave en el armario.');
-   if(!s.tape||!s.seen)return point('box','Abre la caja y mira la cinta hasta el final.');
-   if(!s.answered)return point('door','Da tres golpes seguidos en la puerta.');
-   point('box','Has resuelto el misterio de la cinta 00.');
- }
- async function open(){
-   if(opening)return;
-   const id=run;
-   opening=true;
-   const s=get();
-   sound('unlock',.6);
-   pan(.81);aim(.825,.41);
-   lens?.stop();scene.classList.add('opening');say('La llave gira.');
-   if(!reduced.matches)for(let i=1;i<=4;i++){
-     await new Promise(resolve=>setTimeout(resolve,i===1?150:115));
-     if(run!==id)return;
-     bg.src=files['giro'+i].src;
+   function measure(){
+     const rect=field.getBoundingClientRect();
+     box={x:rect.left,y:rect.top,width:field.clientWidth,height:field.clientHeight};
+     lens.firstElementChild.style.width=box.width*2.55+'px';
+     lens.firstElementChild.style.height=box.height*2.55+'px';place();
    }
-   await new Promise(resolve=>setTimeout(resolve,reduced.matches?0:130));
-   if(run!==id)return;
-   opening=false;scene.classList.remove('opening');s.open=true;save();update();say('Hay una caja entre las bobinas y las cintas.');
-   b('box').focus({preventScroll:true});
- }
- function knock(){
-   const s=get(),now=performance.now();
-   if(now-last>2500)knocks=0;
-   last=now;knocks++;sound('knock');
-   if(!reduced.matches)q('.n-crack').animate([{opacity:1},{opacity:.2},{opacity:1}],{duration:260});
-   if(s.answered||!s.seen){say(s.answered?'La puerta vuelve a quedarse en silencio.':'La puerta está cerrada. Parece que alguien escucha.');return}
-   if(knocks<3){say(knocks===1?'Un golpe…':'Dos golpes…');return}
-   s.answered=true;save();sound('answer',-.31);scene.classList.add('answered');
-   say('Tres golpes de vuelta.');
-   if(!reduced.matches)q('.n-crack').animate([1,0,1,0,1,0].map(opacity=>({opacity})),{duration:1240});
-   const id=run;
-   setTimeout(()=>{if(active&&id===run&&card.hidden){backTo='door';note('Hay alguien ahí.','Te contestan desde el pasillo. En la etiqueta de la cinta, bajo el polvo, se lee «Cámara 00 · Interior del armario». ¿Quién la puso ahí?',['return','Volver al escritorio'],whale)}},1250);
- }
- function examine(k){
-   const s=get();
-   if(k==='close')return back();
-   if(k==='return')return go('desk');
-   if(k==='play')return play();
-   if(k==='light'){lit=!lit;update();sound('lamp');say(lit?'Linterna encendida.':'Linterna apagada.');return}
-   if(k==='left'||k==='right'){pan(center+(k==='left'?-1:1)*.76*vista.clientWidth/plane.offsetWidth);aim(center,.5);sound('next');return}
-   if(opening)return;
-   if(k==='hint'){sound('paper');hint();return}
-   if(k!=='flip')backTo=k;
-   if(k==='door')return knock();
-   if(k==='wardrobe'&&s.key)return open();
-   if(k==='wardrobe'){sound('locked',.64);return note('Está cerrado.','Hay arañazos alrededor de la cerradura. Busca una llave de latón.')}
-   if(k==='key'){
-     s.key=true;save();update();sound('box',.26);say('Has recogido la llave.');
-     return note('Una llave de latón','En la anilla cuelga una etiqueta. Alguien ha tachado «puerta» y ha escrito «armario» encima.');
+   function show(){
+     const p=prints[index],seen=s.photos[index],all=count(s.photos)===3;
+     if(all && lit() && !s.revealed){s.revealed=true;save();audio('signal')}
+     sheet.classList.toggle('reversed',back);
+     sheet.classList.toggle('warm',lit());
+     reverse.tabIndex=back?0:-1;field.tabIndex=back?-1:0;
+     field.setAttribute('aria-hidden',String(back));reverse.setAttribute('aria-hidden',String(!back));
+     mark.hidden=!seen&&!hinted;
+     mark.classList.toggle('sample',!seen);lens.hidden=!!seen;
+     mark.style.left=(p.at[0]*100)+'%';mark.style.top=(p.at[1]*100)+'%';
+     q('.pr-back strong').textContent=seen&&(s.revealed||lit())?p.word:'';
+     q('.pr-back em').textContent=p.back;
+     q('.pr-refs').textContent='SOBRE 05   /   '+count(s.photos)+' DE 3 INDICIOS';
+     q('h3').textContent=p.caption;
+     status.textContent=all?s.revealed?'En el sobre, detrás de la última foto, hay una cinta.':'La tinta del reverso reacciona al calor. Prueba con la vela del escritorio.':
+      back?'En el dorso se nota el relieve de unas letras.':seen?p.look:hinted?p.hint:'Mueve la lupa por la foto y toca el detalle que parece fuera de lugar.';
+     q('[data-pr=flip]').innerHTML=turn+(back?' Ver foto':' Girar foto');hint.hidden=seen||back;
+     for(const [i,el] of [...q('.pr-picks').children].entries()){
+       el.setAttribute('aria-pressed',String(i===index));
+       el.querySelector('span').textContent=s.photos[i]?'✓':'0'+(i+1);
+     }
+     glow.hidden=!s.revealed;
+     glow.textContent=s.revealed?'«El fijo sonó sin cable»':'';
+     next.hidden=!seen&&!all;
+     next.innerHTML=all?s.revealed?'Ver VHS 05 · La llamada '+right:'Volver a la vela '+right:'Siguiente foto '+right;
+     update();
    }
-   if(k==='box'){
-     if(!s.cross||!s.photo){sound('locked');return note(s.cross||s.photo?'Falta una marca':'Faltan dos marcas',s.cross?'Dale la vuelta a la fotografía de la silla.':s.photo?'Busca la cruz del suelo.':'La tapa tiene dos huecos, uno en forma de cruz y otro del tamaño de una foto.')}
-     s.tape=true;save();update();sound('reveal');say('Cinta 00 recuperada.');
-     return note('Desde dentro','Una cinta sin fecha. Bajo el número 00, alguien ha escrito «Si llaman, contesta».',['play','Reproducir la cinta 00'],whale);
+   function change(i){
+     index=i;back=hinted=false;pos=[.5,.57];s.print=i;save();
+     const p=prints[i];img.src=picture(p.src);img.alt=p.alt;
+     lens.firstElementChild.style.backgroundImage='url("'+img.src+'")';
+     q('.pr-date').textContent='BW  /  0'+(i+1);
+     q('.pr-legend').textContent=p.caption;
+     show();measure();
    }
-   sound('paper');
-   if(k==='cross'){
-      s.cross=true;save();update();say('Cruz encontrada.');
-      return note('La cruz caída','Al darle la vuelta descubres una inscripción bajo el barniz. «Dejé la iglesia en la silla».');
+   function flip(){
+     back=!back;audio('paper');show();
+     if(!back)requestAnimationFrame(measure);
    }
-   if(k==='photo')return note('El campanario','La misma iglesia de la cinta. Hay algo escrito al dorso.',['flip','Girar la foto'],'<img class="n-print" alt="La iglesia del episodio 03" src="'+asset('media/iglesia.webp')+'">');
-   if(k==='flip'){
-      s.photo=true;save();update();say('La fotografía lleva el sello de la ballena.');
-      return note('Al dorso','«La llave cuelga entre las dos puertas. Guarda esta foto. La necesitarás para abrir la caja».','',whale);
+   function inspect(){
+     if(s.photos[index])return flip();
+     const [x,y]=pos,p=prints[index];
+     if(Math.hypot((x-p.at[0])*1.15,y-p.at[1])<=p.radius*1.35){
+       s.photos[index]=true;save();audio('signal');show();
+     }else{
+       audio('click');status.textContent=p.hint;
+     }
    }
-   if(k==='paper')return note('Una hoja arrancada','«No contestes hasta haber visto la cinta entera. Da tantos golpes como oigas».');
-   if(k==='reels')return note('Las bobinas','Las tres están vacías. Hay una marca rectangular en el polvo de la balda de abajo.');
-   if(k==='cabinet')return note('Ficha de préstamo','N.º 00. Formato VHS. Ubicación original desconocida. Última anotación a lápiz, «Devuelta a la caja de la ballena».');
- }
- scene.addEventListener('click',e=>{
-   if(dist>7&&e.detail&&vista.contains(e.target)){dist=0;return}
-   const el=e.target.closest('[data-night]');
-   if(el)examine(el.dataset.night);
-   else if(e.target===card)back();
- });
- vista.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0)return;
-   drag={x:e.clientX,y:e.clientY,id:e.pointerId,from:center};dist=0;
- });
- vista.addEventListener('pointermove',e=>{
-   if(!e.isPrimary)return;
-   if(drag&&e.pointerId===drag.id){
-     const dx=e.clientX-drag.x;dist=Math.max(dist,Math.hypot(dx,e.clientY-drag.y));
-     if(dist>7){vista.setPointerCapture?.(drag.id);pan(drag.from-dx/plane.offsetWidth,false)}
+   function slide(e){
+     if(!box||!box.width)return;
+     position((e.clientX-box.x)/box.width,(e.clientY-box.y)/box.height);
    }
-   const r=plane.getBoundingClientRect();
-   aim((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
- });
- for(const type of ['pointerup','pointercancel'])vista.addEventListener(type,()=>{drag=null});
- vista.addEventListener('focusin',e=>{
-   const item=spots.find(([k])=>e.target===b(k));if(!item)return;
-   const r=e.target.getBoundingClientRect();
-   if(r.left<0||r.right>vista.clientWidth)pan(item[2]);
-   aim(item[2],item[3]);
- });
- room.addEventListener('keydown',e=>{
-   if(!active||!card.hidden||!['ArrowRight','ArrowLeft'].includes(e.key))return;
-   e.preventDefault();examine(e.key==='ArrowRight'?'right':'left');
- });
- return {show,resize,summary,back};
-};
+   const resize=new ResizeObserver(measure);resize.observe(field);
+   field.onpointerdown=e=>{
+     if(e.button!==0||!e.isPrimary||back)return;
+     measure();field.setPointerCapture(e.pointerId);active=e.pointerId;pressed=true;
+     field.classList.add('holding');slide(e);
+   };
+   field.onpointerenter=()=>{if(!back&&!pressed)measure()};
+   field.onpointermove=e=>{
+     if(!pressed&&e.pointerType!=='mouse'||!e.isPrimary||back)return;
+     if(!pressed&&!box)measure();slide(e);
+   };
+   field.onpointercancel=()=>{pressed=false;field.classList.remove('holding')};
+   field.onpointerup=e=>{
+     if(pressed&&active===e.pointerId){
+       pressed=false;field.classList.remove('holding');slide(e);inspect();
+     }
+   };
+   field.onclick=e=>{if(!e.detail)inspect()};
+   field.onkeydown=e=>{
+     let [x,y]=pos;
+     if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+     e.preventDefault();
+     position(x+.05*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),y+.05*((e.key==='ArrowDown')-(e.key==='ArrowUp')));
+   };
+   reverse.onclick=flip;
+   q('[data-pr=flip]').onclick=flip;
+   hint.onclick=()=>{
+     if(hinted)return inspect();
+     hinted=true;audio('paper');position(...prints[index].at);show();
+     status.textContent=prints[index].hint+' Pulsa en la marca para guardarlo.';
+     hint.textContent='Guardar indicio';
+   };
+   function pick(n){audio('paper');hint.textContent='Una pista';change(n)}
+   for(const b of q('.pr-picks').children)b.onclick=()=>pick(+b.dataset.print);
+   next.onclick=()=>{
+     if(s.revealed)return play();
+     if(count(s.photos)===3)return returnToDesk();
+     pick(s.photos.findIndex(x=>!x));
+   };
+   change(index);
+   return ()=>{resize.disconnect();cancelAnimationFrame(raf);root.replaceChildren()};
+ };
 })();
 
 ;
@@ -613,6 +673,7 @@ window.createNight=(room,{get,save,go,play})=>{
  const room=document.getElementById('room');
  const $=s=>room.querySelector(s), $$=s=>[...room.querySelectorAll(s)];
  const icons={
+  photos:'M3 4h18v16H3zM4 16l5-5 5 5 3-3 4 4M15 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
   desk:'M2 14h20v3H2zM4 17v4m16-4v4M7 11V4h10v7zM12 11v3',
   film:'M2 5h20v14H2zM7 9h10a2.1 2.1 0 1 1 0 4H7a2.1 2.1 0 1 1 0-4zm0 0a2.1 2.1 0 1 1 0 4m10-4a2.1 2.1 0 1 0 0 4M6 19l1-3h10l1 3',
   book:'M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-2 16q0-2 2-2h13M10 7h5m-5 4h3',
@@ -626,7 +687,9 @@ window.createNight=(room,{get,save,go,play})=>{
   up:'m5 15 7-7 7 7', down:'m5 9 7 7 7-7'
  };
  const ic=n=>`<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="${icons[n]}"/></svg>`;
- const labels=['La cámara','La puerta','El túnel','El observador','Desde dentro'];
+ const labels=['Desde dentro','La cámara','La puerta','El túnel','El observador','La llamada','El último pase'];
+ const asset=path=>window.assets?.[path]||path;
+ const clockTimes=[8,8,8,8,8,12,12];
  const dials=[24,76,37], centers=[2.5,5.5,3.8], code=[6,1,7];
  const hotspots=[
   ['t1',19.9,77.7,'Cinta 01 · La cámara',16,13],
@@ -638,23 +701,44 @@ window.createNight=(room,{get,save,go,play})=>{
   ['film',50,39.6,'Reproductor',24,32],
   ['lamp',84.8,39,'Apagar la lámpara',12,13],
   ['whiteboard',16.2,54.2,'Pizarra blanca',13,16],
-  ['wood',54,85,'Pintar o rayar la mesa',11,8]
+  ['wood',54,85,'Pintar o rayar la mesa',10,8],
+  ['photos',37.1,83.8,'Examinar las fotografías',10,11],
+  ['cassette',74.1,54.1,'Escuchar el casete',10,10]
  ];
- const tabs={desk:'Sala',film:'Cintas',draw:'Pintar',book:'Pistas',lock:'Caja'};
+ const tabs={desk:'Sala',film:'Cintas',photos:'Fotos',draw:'Pintar',book:'Pistas',lock:'Caja'};
  const key='bw.sala.1';
- const empty=()=>({found:[],solved:[],open:false,dark:false,seen:false,night:{}});
+ const empty=()=>({found:[],solved:[],open:false,dark:false,seen:false,night:{},photos:[false,false,false],print:0,revealed:false,answered:false,listened:false,zero:false,knocks:0,final:false,complete:false});
  let state=empty(),view='desk',selected=0,last='desk',muted=true;
  const foley=window.foley;
+ let cleanup, scrubbing=false, pendingSeek=null, blocked=false, quickPlay=false;
  let lastMessage='', digits=[0,0,0], hint=false, failed=false, serial=0;
  try{
    const stored=JSON.parse(localStorage.getItem(key));
    if(Array.isArray(stored?.found)&&Array.isArray(stored?.solved))state={...state,...stored};
  }catch{}
+ if(!Array.isArray(state.photos)||state.photos.length!==3)state.photos=[false,false,false];
+ // Mantener la recompensa de quien ya investigó la sala en la edición anterior.
+ if(state.night?.tape)state.hasZero=true;
+ if(state.night?.seen)state.zero=true;
+ const canWatch=n=>n===0?state.listened||state.hasZero:n===4?state.open:n===5?state.revealed:n===6?state.final:n>=1&&n<=3;
  const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
  const remember=(arr,n)=>{if(!arr.includes(n)){arr.push(n);save()}};
  const found=n=>state.found.includes(n);
  const solved=n=>state.solved.includes(n);
- const total=()=>state.solved.length;
+ const total=()=>state.solved.filter(n=>n>=1&&n<=3).length;
+ const photoCount=()=>state.photos.filter(Boolean).length;
+ const knocksReady=()=>state.zero&&state.answered&&state.seen;
+ const progress=()=>total()+photoCount()+Number(state.answered)+Number(state.listened)+Number(state.zero)+Number(state.seen)+Number(state.final);
+ const describe=()=>{
+   if(!state.listened)return 'Escucha la cara B del casete.';
+   if(!state.zero)return 'Pon la cinta sin etiqueta en el VHS.';
+   if(photoCount()<3)return 'Busca tres detalles en las fotografías.';
+   if(!state.revealed)return 'Enciende la vela y revisa las fotos.';
+   if(!state.answered)return 'Cuenta los timbres de la cinta 05.';
+   if(!state.seen)return state.open?'Reproduce la cinta 04 de la caja.':'Recupera los tres números de la caja.';
+   if(!state.final)return 'Han sonado tres golpes bajo la mesa.';
+   return state.complete?'Has encontrado las siete cintas.':'Queda una última cinta en el cajón.';
+ };
  const pad=n=>String(n).padStart(2,'0');
  const clock=t=>'00:'+pad(Math.floor(t))+'.'+Math.floor((t+.0001)*10)%10;
  const btn=(name,label,icon=name)=>`<button type="button" class="g-icon" data-do="${name}" title="${label}" aria-label="${label}">${ic(icon)}</button>`;
@@ -667,13 +751,15 @@ window.createNight=(room,{get,save,go,play})=>{
    <div id="g-led" hidden>00:00:00</div>
    <img id="g-insert" hidden alt="">
    <div id="g-screen" hidden>
-    <video id="g-video" playsinline muted preload="none" aria-label="Grabación del juego"></video>
+    <video id="g-video" playsinline webkit-playsinline disablepictureinpicture muted preload="none" aria-label="Grabación del juego"></video>
     <div class="g-scan"></div>
     <div id="g-osd"></div><div id="g-detection"></div>
     <div id="g-digit" hidden></div>
    </div>
    <div id="g-whiteboard" aria-hidden="true"><i class="enamel"></i><img alt="" hidden></div>
    <img id="g-woodmarks" alt="" hidden>
+   <div id="g-prints" aria-hidden="true"><img src="${asset('media/iglesia.webp')}" alt="" draggable="false"><img src="${asset('fijo.webp')}" alt="" draggable="false"></div>
+   <div id="g-recorder" aria-hidden="true"><img src="${asset('casete.webp')}" alt="" draggable="false"></div>
    <div class="g-hotspots">${hotspots.map(([k,x,y,label,w,h])=>`<button type="button" data-do="${k}" aria-label="${label}" aria-description="Explorar" class="g-spot g-${k}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><i></i><span>${label}</span></button>`).join('')}</div>
   </div>
  </div>
@@ -684,6 +770,7 @@ window.createNight=(room,{get,save,go,play})=>{
  </div>
  <div class="g-intro" hidden><div id="g-mission" role="status"></div><button id="g-turn" data-do="turn"></button><div id="g-inventory"></div></div>
  <div id="g-panel" hidden></div>
+ <div id="g-special" hidden></div>
  <div id="g-board" hidden></div>
  <div id="g-controls" hidden>
   <div class="g-transport">
@@ -705,7 +792,7 @@ window.createNight=(room,{get,save,go,play})=>{
  </div>`;
  const video=$('#g-video'),track=$('#g-tune'),time=$('#g-time'),panel=$('#g-panel'),stage=$('.g-stage');
  window.setupCandle(room);
- const night=window.createNight(room,{get:()=>state.night,save,go,play:()=>openTape(5)});
+ const special=$('#g-special');
  const live=window.createLiveRoom?.(room);
  const advance=$('#g-advance'), heading=$('#g-heading');
  const setText=(node,val)=>{if(node.textContent!==val)node.textContent=val};
@@ -715,17 +802,26 @@ window.createNight=(room,{get,save,go,play})=>{
    const b=$('[data-do="mute"]');b.innerHTML=ic(on?'sound':'mute');b.title=on?'Silenciar':'Activar sonido';b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(on));
  }
  window.addEventListener('foleychange',()=>sound(foley.enabled));
- sound(false);
+ sound(foley?.enabled ?? true);
  function light(){
    room.classList.toggle('dark',state.dark);
-   $('#g-turn').innerHTML=state.dark?'<svg class="ic" viewBox="0 0 24 24"><path d="M7 6 2 11l5 5M3 11h12a6 6 0 0 1 0 12"/></svg>Darte la vuelta':ic('lamp')+'Apagar la lámpara';
+   $('#g-turn').innerHTML=ic('lamp')+(state.dark?'Encender la lámpara':'Apagar la lámpara');
    live?.light(state.dark);
    $('.g-lamp').setAttribute('aria-label',state.dark?'Encender la lámpara':'Apagar la lámpara');
    $('.g-lamp span').textContent=$('.g-lamp').getAttribute('aria-label');
    $('#g-lightcode').hidden=!state.dark||view!=='desk';
  }
+ function badge(){
+   $('#g-progress').innerHTML=ic('book')+' '+progress()+' / 11 <span>pistas</span>';
+   $('#g-progress').setAttribute('aria-label','Ver pistas, '+progress()+' de 11');
+ }
  function refresh(){
-   $('#g-progress').innerHTML=ic('book')+' '+total()+' / 3 <span>pistas</span>';
+   badge();
+   $('.g-photos').classList.toggle('done',!!state.revealed);
+   $('.g-cassette').classList.toggle('done',!!state.listened);
+   room.classList.toggle('knocks',knocksReady()&&!state.final);
+   const desc=knocksReady()?'Abrir el cajón secreto':'Pintar o rayar la mesa';
+   $('.g-wood').setAttribute('aria-label',desc);$('.g-wood span').textContent=desc;
    for(let i=1;i<=3;i++){
      const target=$('.g-t'+i);
      target.classList.toggle('done',solved(i));
@@ -744,13 +840,21 @@ window.createNight=(room,{get,save,go,play})=>{
  }
  function layout(immediate=false){
    if(!room.open)return;
-   if(view==='rear'){live?.stop();night.resize();return}
    const W=room.clientWidth,H=room.clientHeight, portrait=W/H<.95;
    const top=$('.g-top').getBoundingClientRect().bottom;
    const dock=$('.g-dock').getBoundingClientRect().top;
    room.classList.toggle('portrait',portrait);
    let w=portrait?Math.min(W*1.25,H*1.28):Math.min(W*1.06,H*1.99),h=w*.56273;
    let zoom=1, x=.5,y=.5,cx=W/2,cy=(top+dock)/2-(portrait?27:18);
+   if(view==='desk'){
+     const end=$('.g-intro').getBoundingClientRect().top;
+     // Mantén las baldas y la parte baja de la mesa dentro del área táctil.
+     const available=end-top, margin=available<300?16:21;
+     w=Math.min(w,Math.max(300,(available-2*margin)/.418));
+     h=w*.56273;
+     cy=(top+end)/2-.005*w;
+     stage.style.setProperty('--desk-width',String(w));
+   }
    if(view==='watch'){
       const controls=$('#g-controls').getBoundingClientRect();
       let available=controls.top-top;
@@ -763,7 +867,7 @@ window.createNight=(room,{get,save,go,play})=>{
       }
       y=.393;x=.498;
    }else if(view!=='desk'){
-     const pos=({draw:[.765,.19,2.38],book:[.769,.20,2.05],lock:[.741,.669,2.64],film:[.5,.605,1.58],help:[.5,.46,1.12]})[view];
+     const pos=({photos:[.38,.8,2],cassette:[.74,.56,2],knock:[.52,.88,2],draw:[.765,.19,2.38],book:[.769,.20,2.05],lock:[.741,.669,2.64],film:[.5,.605,1.58],help:[.5,.46,1.12]})[view];
      if(pos)[x,y,zoom]=pos;
    }
    stage.style.width=w+'px';stage.style.height=h+'px';
@@ -779,22 +883,54 @@ window.createNight=(room,{get,save,go,play})=>{
  }
  function action(k,text){return `<button class="g-action" data-do="${k}">${text} ${ic('next')}</button>`}
  function collection(){
-   return labels.map((label,j)=>{
-     let i=j+1,visible=found(i)||i===4&&state.open||i===5&&state.night.tape;
-     if(i===5)return visible?`<button class="g-entry zero" data-do="t5">${ic("film")}<span><b>00 &nbsp;${label}</b><small>Reproducir</small></span>${ic('play')}</button>`:'';
-     if(!visible&&i===4&&!state.open)return '';
-     return `<button class="g-entry" data-do="${visible?'t'+i:'find'+i}"><img src="${window.assets?.['vhs'+i+'.webp']||('vhs'+i+'.webp')}" alt=""><span><b>${pad(i)} &nbsp;${label}</b><small>${visible?solved(i)?'Pista recuperada':'Reproducir': ['Busca junto a la taza','Busca debajo de la caja','Busca sobre el archivo'][j]}</small></span>${ic(visible?'play':'next')}</button>`;
-   }).join('');
+   const row=n=>{
+     const visible=n>=4||n===0||found(n);
+     const action=visible?'t'+n:'find'+n;
+     const image=n>=1&&n<=4?'<img alt="" src="'+asset('vhs'+n+'.webp')+'">':'<span class="g-tape-art">'+ic('film')+'</span>';
+     const sub=visible?(solved(n)?'Pista recuperada':clockTimes[n]+' s · Reproducir'):['Busca junto a la taza','Busca debajo de la caja','Busca sobre el archivo'][n-1];
+     return `<button class="g-entry" data-do="${action}">${image}<span><b>${pad(n)} &nbsp;${labels[n]}</b><small>${sub}</small></span>${ic(visible?'play':'next')}</button>`;
+   };
+   return [1,2,3,4,5,0,6].filter(canWatch).map(row).join('')+
+    `<button class="g-entry audio-tape" data-do="cassette"><img src="${asset('casete.webp')}" alt=""><span><b>Fijo / 03</b><small>Casete · Caras A y B</small></span>${ic('sound')}</button>`;
  }
  function book(){
-    page('Tablero de pistas',`<p>Alguien dejó tres espacios en blanco. La caja se abre con los números de las cintas en orden.</p><div class="g-evidence">${centers.map((t,i)=>`<button data-do="${(found(i+1)?'t':'find')+(i+1)}"><span>0${i+1}<br>${labels[i]}</span><strong>${solved(i+1)?code[i]:'?'}</strong><small>${solved(i+1)?clock(t):found(i+1)?'Revisar':'Buscar'}</small></button>`).join('')}</div>
-    <p>${state.dark?'Con la lámpara apagada, el cristal revela los segundos exactos. Busca cada señal y ajusta el tracking.':'Hay algo escrito en el cristal. Prueba a apagar la lámpara.'}</p>
-    <p>${night.summary()}</p>${action('reverse','Explorar detrás de ti')}
-    ${action(total()===3?'lock':'draw',total()===3?'Ir a la caja':'Dibujar una teoría')}`);
+    page('Tablero de pistas',`<p>La caja se abre con los números de las tres primeras cintas, en orden.</p><div class="g-evidence">${centers.map((t,i)=>`<button data-do="${(found(i+1)?'t':'find')+(i+1)}"><span>0${i+1}<br>${labels[i+1]}</span><strong>${solved(i+1)?code[i]:'?'}</strong><small>${solved(i+1)?clock(t):found(i+1)?'Revisar':'Buscar'}</small></button>`).join('')}</div>
+    <p>${total()===3?'Has recuperado los tres números de la combinación.':state.dark?'Los segundos del cristal son 2,5 · 5,5 · 3,8. Pausa ahí y ajusta el tracking.':'Hay algo escrito en el cristal. Prueba a apagar la lámpara.'}</p>
+    <div class="g-log">
+    ${[['photos','Sobre 05 · '+photoCount()+' de 3 fotos',state.revealed],['cassette','Casete · Fijo / 03',state.listened],
+       [state.open?'t4':'lock','VHS 04 · La caja',state.seen],[state.revealed?'t5':'photos','VHS 05 · La llamada',state.answered],
+       [canWatch(0)?'t0':'cassette','VHS 00 · Sin etiqueta',state.zero],
+       ['knock','El cajón de la mesa',state.final]].map(([k,label,done])=>`<button data-do="${k}">${ic(done?'check':k==='photos'?'photos':k==='cassette'?'sound':'film')}${label}${ic('next')}</button>`).join('')}
+    </div><p>${describe()}</p>
+    ${state.final?action('t6','Ver el último pase'):knocksReady()?action('knock','Examinar la mesa'):action(total()===3?'lock':'draw',total()===3?'Ir a la caja':'Dibujar una teoría')}`);
+ }
+ function drawer(){
+   if(!knocksReady()){
+     page('Un cajón sin tirador',`<p>La madera está hueca. Hay tres marcas en el canto del escritorio.</p><p>${describe()}</p>${action(!state.listened?'cassette':!state.zero?'t0':!state.revealed?'photos':!state.answered?'t5':state.open?'t4':'book','Seguir la pista')}`);
+     return;
+   }
+   const opened=state.final;
+   page(opened?'El último pase':'Bajo el escritorio',`<p id="g-knock-text" role="status">${opened?'Entre los cables hay una cinta con tu letra. ¿Recuerdas haberla grabado?':'Apoya los nudillos en la madera. Repite los golpes de la grabación.'}</p>
+      <button class="kn-wood ${opened?'opened':''}" data-do="${opened?'t6':'tap'}" aria-label="${opened?'Reproducir la cinta 06':'Dar un golpe en la madera'}">
+        <span class="kn-tray"><span class="kn-cass"><i></i><b>06 / ÚLTIMO PASE</b><i></i></span></span>
+        <span class="kn-front"><i></i><b></b><i></i></span>
+      </button>
+      ${opened?action('t6','Reproducir VHS 06'):'<span id="g-knocks">Golpes · '+state.knocks+' / 3</span>'}`);
+ }
+ function tap(){
+    if(!knocksReady()||state.final)return;
+    foley?.hit('knock',.02);
+    state.knocks=Math.min(3,state.knocks+1);
+    $('#g-knocks').textContent='Golpes · '+state.knocks+' / 3';
+    if(!reduced.matches)$('.kn-front').animate([{transform:'translateY(4px)'},{transform:'none'}],{duration:160});
+    if(state.knocks===3){
+       state.final=true;drawer();foley?.hit('unlock');badge();
+    }
+    save();
  }
  function safe(){
     if(state.open){
-      page('La cuarta cinta',`<p>En el fondo de la caja hay una grabación sin fecha. Reconoces el lugar.</p><button class="g-reward" data-do="t4"><img src="vhs4.webp" alt="Cinta 04"></button>${action('t4','Reproducir la cinta 04')}`);
+      page('La cuarta cinta',`<p>En el fondo de la caja hay una grabación sin fecha. Reconoces el lugar.</p><button class="g-reward" data-do="t4"><img src="${asset('vhs4.webp')}" alt="Cinta 04"></button>${action('t4','Reproducir la cinta 04')}`);
       return;
     }
     page('Caja de seguridad',`<p>Un número por cinta, del 01 al 03. ${total()===3?'Los tres están en tus pistas.':'Te faltan '+(3-total())+(total()===2?' pista.':' pistas.')}</p>
@@ -808,25 +944,27 @@ window.createNight=(room,{get,save,go,play})=>{
     <li>Pausa la grabación dentro de la franja marcada. Ajusta el <b>tracking</b> hasta recuperar un número.</li>
     <li>Dibuja en la pizarra, graba la mesa o deja una nota en el corcho.</li>
     <li>Consulta Pistas y abre la caja con los tres números.</li>
-    <li>Apaga la lámpara y pulsa «Darte la vuelta». Arrastra para explorar. Fíjate en lo que hay en el suelo. La vela te ayudará a ver mejor.</li></ol>
+    <li>Abre el sobre de fotos. Arrastra la lupa y toca un detalle en cada copia. La vela puede revelar las palabras ocultas.</li>
+    <li>Escucha el casete por las dos caras. Hay una cinta sin etiqueta y algo más bajo la mesa. Las pistas sonoras también están escritas.</li></ol>
     <p>Las grabaciones se crearon para el juego. La partida se guarda en este navegador.</p>
     ${action('resume','Volver')} <button class="g-link" data-do="reset">Reiniciar partida</button>`);
  }
  function desk(){
-    const text=lastMessage||(state.open?'La cuarta cinta está en la caja.':total()===3?'Ya tienes los tres números. Abre la caja.':state.dark?'En el cristal se ven tres tiempos. Toca el monitor.':total()===2?'Sigue investigando. Falta un número.':total()?'Sigue investigando. Faltan dos números.':'Busca tres cintas para abrir la caja.');
+    const text=lastMessage||(knocksReady()||state.open?describe():total()===3?'Ya tienes los tres números. Abre la caja.':state.dark?'Mira los segundos en el cristal del monitor.':total()===2?'Falta un número de la caja.':total()?'Faltan dos números de la caja.':photoCount()===3&&!state.revealed?'Acerca las fotos a la vela.':'Busca tres cintas o abre el sobre de fotos.');
     setText($('#g-mission'),text);lastMessage='';
-    $('#g-inventory').innerHTML=labels.slice(0,3).map((label,i)=>`<button data-do="${(found(i+1)?'t':'find')+(i+1)}">${ic(solved(i+1)?'check':'film')} ${pad(i+1)}</button>`).join('');
+    $('#g-inventory').innerHTML='<button data-do="cassette">'+ic('sound')+' Casete</button>'+
+       (knocksReady()?'<button data-do="knock">'+ic('lock')+' Cajón</button>':'<button data-do="photos">'+ic('photos')+' Fotos</button>');
  }
  function go(to,src=null,instant=false){
    const prev=view;
    if(!instant)foley?.move(to,prev);
-   if(prev==='watch')video.pause();
+   if(prev==='watch'){video.pause();cancelAnimationFrame(videoFrame);scrubbing=false;pendingSeek=null}
+   cleanup?.();cleanup=null;special.hidden=!['cassette','photos'].includes(to);
+   special.scrollTop=0;
    $('#g-insert').hidden=true;
    if(to==='help'&&prev!=='help')last=prev;
    view=to;
    room.dataset.view=view;
-   night.show(view==='rear');
-   if(prev==='rear'&&view==='desk'&&!reduced.matches) $('.g-world').animate([{opacity:0,transform:'scale(1.09) translateX(-3%)'},{opacity:1,transform:'none'}],{duration:480,easing:'ease-out'});
    $('.g-intro').hidden=view!=='desk';
    $('.g-hotspots').hidden=view!=='desk';
    $('#g-post').disabled=view!=='desk';
@@ -834,27 +972,35 @@ window.createNight=(room,{get,save,go,play})=>{
    $('#g-screen').hidden=view!=='watch';
    $('#g-led').hidden=view!=='watch';
    $('#g-board').hidden=view!=='draw';
-   panel.hidden=['watch','draw','desk','rear'].includes(view);
-   heading.textContent=view==='watch'?(selected===5?'00':pad(selected))+'  /  '+labels[selected-1]:({desk:'Sala de cintas',rear:'Al otro lado',draw:'Marcadores',film:'Cintas',book:'Pistas',lock:'Caja',help:'Ayuda'})[view];
+   panel.hidden=['watch','draw','desk','photos','cassette'].includes(view);
+   heading.textContent=view==='watch'?pad(selected)+'  /  '+labels[selected]:({desk:'Sala de cintas',knock:'Cajón',photos:'El sobre',cassette:'Fijo / 03',draw:'Marcadores',film:'Cintas',book:'Pistas',lock:'Caja',help:'Ayuda'})[view];
    $$('.g-dock button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.do===(view==='watch'?'film':view))));
    $$('.g-spot').forEach(el=>el.classList.remove('suggest'));
    refresh();
    if(to==='desk')desk();
+   if(to==='photos'){
+     cleanup=window.photoTable(special,{game:()=>state,save,update:badge,play:()=>openTape(5),returnToDesk(){
+       lastMessage='Enciende la vela y vuelve a las fotos.';go('desk');$('#g-candle button').focus({preventScroll:true});
+     }});
+   }
+   if(to==='cassette')cleanup=window.bwCassette(special,{unlocked:state.listened,onSolved:()=>{state.listened=true;save();badge()},onPlayTape:()=>openTape(0),onBack:()=>go('desk')});
+   if(to==='knock')drawer();
    if(to==='draw')window.initBoard($('#g-board'),src||'whiteboard');
    if(to==='film')page('Cintas del juego',`<p>${state.dark?'Segundos del cristal · 02,5 / 05,5 / 03,8':'Explora el escritorio para encontrarlas.'}</p><div class="g-files">${collection()}</div>`);
    if(to==='book')book();
    if(to==='lock')safe();
    if(to==='help')help();
    if(to==='watch'&&!src)render();
+   if(to==='lock'&&state.open||to==='knock'||to==='help'||to==='book'||to==='film')panel.scrollTop=0;
    layout(instant);
-   if(view==='rear'||!room.contains(document.activeElement)||document.activeElement?.closest('[hidden]')||document.activeElement===document.body) $(view==='desk'?'.g-dock [data-do="desk"]':'[data-do="home"]').focus({preventScroll:true});
+   if(!room.contains(document.activeElement)||document.activeElement?.closest('[hidden]')||document.activeElement===document.body) $(view==='desk'?'.g-dock [data-do="desk"]':'[data-do="home"]').focus({preventScroll:true});
  }
  function find(i){
    lastMessage=['Junto a la taza hay una cinta.','Mira los papeles debajo de la caja.','Revisa la pila sobre las cajas de archivo.'][i-1];
    go('desk');const b=$('.g-t'+i);b.classList.add('suggest');b.focus({preventScroll:true});
    live?.focus(i);
  }
- const movieCache={};
+
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  function slideIn(n){
    if(reduced.matches||!stage.animate)return;
@@ -870,36 +1016,42 @@ window.createNight=(room,{get,save,go,play})=>{
    ],{duration:690,easing:'ease-in-out',fill:'both'});
  }
  function openTape(n){
-    if(n===4&&!state.open||n===5&&!state.night.tape)return;
-    const run=++serial;
-    selected=n;remember(state.found,n);failed=false;hint=false;
-    const reward=n>=4;
+    if(!canWatch(n))return;
+    ++serial;
+    selected=n;remember(state.found,n);failed=blocked=quickPlay=hint=false;
+    const reward=n===0||n>=4;
     $('.g-track').hidden=reward;
     track.value=solved(n)?dials[n-1]:50;
     $('#g-zone').hidden=reward;
-    $('#g-zone').style.left=((centers[n-1]||0)-1)*100/7.9+'%';
+    time.max=clockTimes[n]-.01;
+    $('#g-zone').style.left=((centers[n-1]||0)-1)*100/clockTimes[n]+'%';
     video.pause();video.loop=!reward;video.muted=muted;
     const insert=view==='desk'&&!reward;
-    video.setAttribute('aria-label','Grabación del juego · '+labels[n-1]);
-    $('#g-video').style.opacity=0;
+    video.setAttribute('aria-label','Grabación del juego · '+labels[n]);
+    video.style.opacity=0;
     go('watch',true);
     if(insert)slideIn(n);
     foley?.tape(n,insert&&!reduced.matches&&!!stage.animate);
-    function loadMovie(src){
-      if(serial!==run||!room.open)return;
-      video.src=src;video.load();render();
-      if(view==='watch')play();
-    }
-    const fileIndex=n===5?0:n,filename='juego'+fileIndex+'.mp4';
-    if(movieCache[n])loadMovie(movieCache[n]);
-    else if(window.films?.[fileIndex]||location.protocol==='file:')loadMovie(window.films?.[fileIndex]||filename);
-    else fetch(filename).then(res=>{if(!res.ok)throw Error();return res.blob()}).then(b=>{
-      movieCache[n]=URL.createObjectURL(b);loadMovie(movieCache[n]);
-    }).catch(()=>loadMovie(filename));
+    // El gesto que inserta la cinta es también el que arranca el reproductor.
+    const filename='juego'+n+'.mp4';
+    video.src=window.films?.[n]||asset(filename);
+    play();render();
  }
- function play(){
+ async function play(){
    if(video.ended)video.currentTime=0;
-   video.play().catch(()=>{render()});
+   const run=serial;
+   video.muted=muted;blocked=false;quickPlay=false;
+   try{await video.play()}catch(e){
+     if(run!==serial||view!=='watch'||e.name==='AbortError')return;
+     if(e.name==='NotAllowedError'&&!video.muted){
+       video.muted=true;
+       try{await video.play();blocked=true;render();return}catch{}
+     }
+     if(run!==serial||view!=='watch')return;
+     if(e.name==='NotAllowedError')quickPlay=true;
+     else failed=true;
+     render();
+   }
  }
  function toggle(){
    foley?.hit(video.paused?'play':'pause',-.07);
@@ -907,18 +1059,21 @@ window.createNight=(room,{get,save,go,play})=>{
  }
  function seek(t){
    video.pause();
-   if(video.readyState)video.currentTime=Math.max(0,Math.min(7.9,t));
+   if(video.readyState){
+      pendingSeek=Math.max(0,Math.min(Number(time.max),t));
+      if(!video.seeking){const at=pendingSeek;pendingSeek=null;video.currentTime=at}
+   }
    render();
  }
  function render(){
-    if(view!=='watch'||!selected||!room.open)return;
+    if(view!=='watch'||!room.open)return;
     const i=selected-1,t=video.currentTime||0;
     setText($('#g-led'),'00:00:'+pad(Math.floor(t)));
-    const paused=video.paused,secret=selected>=4;
+    const paused=video.paused,secret=selected>=4||selected===0;
     const inZone=!secret&&Math.abs(t-centers[i])<=1.001;
     const dist=dials[i]-Number(track.value);
     const good=Math.abs(dist)<=4;
-    const result=paused&&inZone&&good;
+    const result=paused&&inZone&&good&&!scrubbing&&!video.seeking;
     const was=solved(selected);
     if(!was&&result&&video.readyState>1&&!failed){
        remember(state.solved,selected);refresh();foley?.hit('signal');
@@ -928,25 +1083,42 @@ window.createNight=(room,{get,save,go,play})=>{
     setText($('#g-osd'),osd+'   00:'+clock(t));
     const b=$('[data-do="play"]'),name=paused?'Reproducir':'Pausar';
     if(b.title!==name){b.title=name;b.setAttribute('aria-label',name);b.innerHTML=ic(paused?'play':'pause')}
-    time.value=t;setText($('#g-code'),clock(t));
+    if(!scrubbing&&pendingSeek===null)time.value=t;setText($('#g-code'),clock(t));
     setText($('#g-detection'),!secret&&inZone&&!result?'SEÑAL':'');
     $('#g-screen').classList.toggle('signal',inZone&&!good);
     $('#g-digit').hidden=!result;
     if(result)setText($('#g-digit'),String(code[i]));
     setText($('#g-meter'),inZone?(good?'OK':(dist>0?'→ ':'← ')+Math.round(100-Math.abs(dist))+'%'):'—');
-    track.setAttribute('aria-valuetext',!inZone?'Busca la señal':good?'Señal alineada':dist>0?'Hacia la derecha':'Hacia la izquierda');
+    const info=!inZone?'Busca la señal':good?'Señal alineada':dist>0?'Hacia la derecha':'Hacia la izquierda';
+    if(track.getAttribute('aria-valuetext')!==info)track.setAttribute('aria-valuetext',info);
     let text='',next='hint',label='Ayuda';
     if(failed){
       text='No se pudo abrir la grabación. Comprueba el archivo y vuelve a intentarlo.';
       next='t'+selected;label='Reintentar';
+    }else if(quickPlay){
+      text='Toca para arrancar la cinta.';next='play';label='Reproducir';
+    }else if(blocked){
+      text='Esta cinta se está reproduciendo en silencio.';next='hear';label='Activar sonido';
+    }else if(video.readyState<2&&!video.seeking){
+      text='Cargando la cinta…';next='t'+selected;label='Reintentar';
+    }else if(selected===0){
+      if(t>=6.8&&!state.zero){state.zero=true;save();badge()}
+      text=state.zero?'Tres golpes desde el interior de la mesa.':'Escucha. Alguien está golpeando la madera.';
+      next=state.zero?'knock':'book';label=state.zero?'Examinar cajón':'Pistas';
     }else if(selected===5){
-      if(t>=6.8&&!state.night.seen){state.night.seen=true;save()}
-      text=state.night.answered?'La puerta ha contestado.':state.night.seen?'Tres golpes. Prueba en la puerta.':'Mira el monitor. Cuenta los golpes.';
-      next='reverse';label='Volver a la puerta';
+      const bell=[1.20,4.05,6.90].findIndex(x=>t>=x&&t<x+1.15);
+      setText($('#g-detection'),bell<0?'':'RING');
+      if(!state.answered&&t>=8.05){state.answered=true;save();badge()}
+      text=t<8.05?(bell<0?'Cuenta los timbres y observa el piloto rojo.':'Suena el teléfono. El piloto parpadea.'):'Ha sonado tres veces. El cable está cortado.';
+      next=knocksReady()?'knock':'cassette';label=knocksReady()?'Abrir cajón':'Oír el casete';
+    }else if(selected===6){
+      if(t>=10.8&&!state.complete){state.complete=true;save();foley?.hit('reveal')}
+      text=t>=6?'Las fotos son las tuyas. ¿Quién las acaba de hacer?':'Mira el balcón de la iglesia.';
+      next=state.complete?'finish':'photos';label=state.complete?'Cerrar el caso':'Ver fotos';
     }else if(secret){
       text=state.seen||t>=6?'Si esta sala está vacía, ¿quién sostiene la cámara?':'Reconoces tu escritorio. Fíjate en el monitor.';
-      if(t>=6&&!state.seen){state.seen=true;save();foley?.hit('reveal')}
-      next=state.seen?'draw':'book';label=state.seen?'Dibujar':'Pistas';
+      if(t>=6&&!state.seen){state.seen=true;save();badge();foley?.hit('reveal')}
+      next=knocksReady()?'knock':!state.answered?'photos':'cassette';label=knocksReady()?'Abrir cajón':!state.answered?'Ver fotos':'Oír el casete';
     }else if(foundDigit){
       text='Pista 0'+selected+' guardada · '+code[i];
       next=total()===3?'lock':'desk';
@@ -964,15 +1136,23 @@ window.createNight=(room,{get,save,go,play})=>{
     setText($('#g-guidance'),text);setText(advance,label);
     advance.dataset.do=next;
  }
- function tick(){
-    render();
+ let lastFrame=-1;
+ function tick(now=0){
+    if(lastFrame<0||now-lastFrame>=65){render();lastFrame=now}
     if(!video.paused&&view==='watch'&&room.open)videoFrame=requestAnimationFrame(tick);
  }
+ video.onloadedmetadata=()=>{if(Number.isFinite(video.duration))time.max=Math.max(.01,video.duration-.01)};
  video.onloadeddata=()=>{video.style.opacity=1;render()};
- video.onerror=()=>{failed=true;render()};
- video.onplay=()=>{cancelAnimationFrame(videoFrame);tick()};
- video.onpause=video.onseeked=video.onended=render;
- video.onplaying=()=>{if(view!=='watch'||!room.open)video.pause()};
+ video.onerror=()=>{if(video.getAttribute('src')){failed=true;render()}};
+ video.onplay=()=>{cancelAnimationFrame(videoFrame);lastFrame=-1;tick()};
+ video.onpause=video.onended=render;
+ video.onseeked=()=>{
+   if(pendingSeek!==null){const at=pendingSeek;pendingSeek=null;video.currentTime=at}
+   render();
+ };
+ video.onplaying=()=>{if(view!=='watch'||!room.open)video.pause();else{video.style.opacity=1;render()}};
+ time.onpointerdown=()=>{scrubbing=true};
+ time.onchange=time.onpointerup=time.onpointercancel=()=>{scrubbing=false;render()};
  time.oninput=()=>seek(+time.value);
  track.oninput=render;
  $('#g-screen').onclick=toggle;
@@ -981,9 +1161,6 @@ window.createNight=(room,{get,save,go,play})=>{
  });
  window.addEventListener('bwboardchange',()=>{if(view==='desk')refresh()});
  room.addEventListener('keydown',e=>{
-   if(e.code==='KeyR'&&state.dark&&['desk','rear'].includes(view)&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-     e.preventDefault();if(!night.back())go(view==='rear'?'desk':'rear');
-   }
    if(view==='watch'&&e.code==='Space'&&!e.target.closest('button,input')){e.preventDefault();toggle()}
  });
  room.addEventListener('click',e=>{
@@ -992,21 +1169,22 @@ window.createNight=(room,{get,save,go,play})=>{
    const k=b.dataset.do;
    foley?.action(k,b);
    if(k==='close')window.closeDialogs();
-   else if(k==='home'||k==='desk')go(k==='home'&&view==='watch'&&selected===5?'rear':'desk');
-   else if(k==='mute')foley?foley.set(muted):sound(muted);
+   else if(k==='home'||k==='desk')go('desk');
+   else if(k==='mute'){if(blocked){blocked=false;foley?.set(true);video.muted=false;render()}else foley?foley.set(muted):sound(muted)}
    else if(k==='reset')help(true);
    else if(k==='confirm'){
      state=empty();selected=0;digits=[0,0,0];save();foley?.lamp(false);go('desk');
    }
    else if(k==='resume')go(last);
-   else if(k==='reverse'||k==='turn'&&state.dark){
-     if(!state.dark){state.dark=true;save();foley?.lamp(true)}
-     go('rear');
-   }
+   else if(k==='wood'&&knocksReady()||k==='knock')go('knock');
+   else if(k==='tap')tap();
+   else if(k==='finish'){go('desk');lastMessage='Siete cintas. En la última la cámara te está mirando.';desk()}
+   else if(k==='cassette')go('cassette');
+   else if(k==='hear'){blocked=false;foley?.set(true);video.muted=false;play()}
    else if(k==='wood'||k==='whiteboard'||k==='draw')go('draw',k==='draw'?(b.classList.contains('g-spot')||b.id==='g-post'?'paper':'whiteboard'):k);
    else if(k==='lamp'||k==='turn'){
      state.dark=!state.dark;save();light();desk();
-     foley?.lamp(state.dark);
+     foley?.lamp(state.dark);layout(true);
    }
    else if(k==='play')toggle();
    else if(k==='rew'||k==='ff')seek(video.currentTime+(k==='rew'?-1:1));
@@ -1014,7 +1192,7 @@ window.createNight=(room,{get,save,go,play})=>{
    else if(k==='jump')seek(centers[selected-1]);
    else if(k==='tune'){track.value=dials[selected-1];render()}
    else if(k.startsWith('find'))find(+k.at(-1));
-   else if(/^t[1-5]$/.test(k))openTape(+k[1]);
+   else if(/^t[0-6]$/.test(k))openTape(+k[1]);
    else if(k.startsWith('add')||k.startsWith('sub')){
      const i=+k.at(-1);
      digits[i]=(digits[i]+(k.startsWith('add')?1:9))%10;
@@ -1030,10 +1208,16 @@ window.createNight=(room,{get,save,go,play})=>{
    else if(tabs[k]||k==='help')go(k);
  });
  window.roomPause=()=>{
-   live?.stop();night.show(false);
-   ++serial;video.pause();cancelAnimationFrame(videoFrame);video.muted=true;
+   live?.stop();cleanup?.();cleanup=null;
+   ++serial;video.pause();cancelAnimationFrame(videoFrame);video.muted=true;video.removeAttribute('src');video.load();
    foley?.leave();
  };
+ window.addEventListener('bwcandlechange',e=>{
+   if(view==='desk'&&room.open){
+     if(e.detail.lit&&photoCount()===3&&!state.revealed)lastMessage='Abre las fotos junto a la vela encendida.';
+     desk();layout(true);
+   }
+ });
  window.roomStart=()=>{
    sound(foley?.enabled ?? !muted);
    foley?.enter(state.dark);
@@ -1044,8 +1228,6 @@ window.createNight=(room,{get,save,go,play})=>{
    const off=new Image();off.src=window.assets?.[room.classList.contains('portrait')?'movil-noche.webp':'oscura.webp']||(room.classList.contains('portrait')?'movil-noche.webp':'oscura.webp');
  };
  window.roomBack=()=>{
-   if(view==='rear'&&night.back())return true;
-   if(view==='watch'&&selected===5){go('rear');return true}
    if(view==='desk'&&live?.isFocused()){go('desk');return true;}
    if(view==='desk')return false;
    go(view==='help'?last:'desk');return true;

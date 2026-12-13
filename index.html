@@ -51,7 +51,7 @@
  </div>
  <div class="drawer" id="drawer" hidden>
   <nav id="nav" aria-label="Principal" hidden>
-   <a href="#serie">Episodios</a><a href="#sala" class="launch-room">Sala de cintas</a><a href="#proceso">Cómo se hizo</a><a href="#pistas">El sonido del túnel</a><a href="#participa">Participa</a><a href="#apoya">Apoya la serie</a><a href="#equipo">Equipo</a>
+   <a href="#serie">Episodios</a><a href="#sala" class="launch-room">Sala de cintas</a><a href="#proceso">Cómo se hizo</a><a href="#pistas">El sonido del túnel</a><a href="#participa">Participa</a><a href="#casting">Casting</a><a href="#apoya">Apoya la serie</a><a href="#equipo">Equipo</a>
   </nav>
   <div id="finder" hidden><label for="query">Buscar en el archivo</label><input id="query" type="search" autocomplete="off" placeholder="Episodio, pista, escena…" aria-controls="results"><div id="results"></div></div>
  </div>
@@ -60,7 +60,7 @@
 <main>
 <section id="inicio" class="cinema" aria-label="Portada">
  <svg class="bw-logo" aria-hidden="true"><use href="#tail"/></svg>
- <div class="film-stills" aria-hidden="true"><img src="media/puerta.webp" class="exposed" alt="" fetchpriority="high"><video muted loop playsinline id="church" poster="media/puerta.webp" preload="auto" src="media/iglesia.mp4"></video></div>
+ <div class="film-stills" aria-hidden="true"><img src="media/puerta.webp" class="exposed" alt="" fetchpriority="high"><video autoplay muted loop playsinline webkit-playsinline id="church" poster="media/puerta.webp" preload="auto" src="media/iglesia.mp4"></video></div>
  <div class="cinema-titles">
   
   <h1><img src="letters.webp" alt="Bluewhale Project" width="3000" height="600" fetchpriority="high"></h1>
@@ -72,7 +72,7 @@
   </div>
  <div class="cinema-index">
   <a href="#serie" class="cinema-down" aria-label="Explorar episodios"><svg class="ic" viewBox="0 0 48 78"><path d="M24 0v75M2 52l22 23 22-23"/></svg></a>
-  <div class="film-switch"><span id="counter" aria-live="polite">EP. 05 &nbsp; / &nbsp; 01:00</span><button id="still-toggle" aria-label="Pausar el fondo" title="Pausar el fondo"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div class="film-switch"><button type="button" id="hear-intro" hidden><svg class="ic"><use href="#sound"/></svg>Activar sonido</button><span id="counter" aria-live="polite">EP. 05 &nbsp; / &nbsp; 01:00</span><button id="still-toggle" aria-label="Pausar el fondo" title="Pausar el fondo"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
  </div>
 </section>
 <section class="chapter" id="serie">
@@ -92,7 +92,7 @@
  <div class="wrap">
   <span class="kicker"><svg class="ic"><use href="#tape"/></svg>Experiencia 3D</span>
   <h2>Sala de cintas</h2>
-  <p>Tres cintas, una caja cerrada y una vela junto al televisor. Apaga la lámpara. Hay alguien detrás de ti.</p>
+  <p>Una de las fotos se tomó desde esta misma mesa. Mira el campanario, enciende la vela y averigua quién dejó el teléfono descolgado.</p>
   <a class="btn red launch-room" href="#sala">Entrar en la sala <svg class="ic"><use href="#arr"/></svg></a>
  </div>
 </section>
@@ -113,7 +113,7 @@
  </div>
  <div id="fx-scroll" role="group" aria-label="Elegir una toma de efectos visuales"></div>
  <div id="fx-guide">
-  <p id="fx-how">Arrastra la línea para ver la misma toma sin efectos a la izquierda y con efectos a la derecha.</p>
+  <p id="fx-how">Arrastra la línea para comparar el rodaje a la izquierda y el resultado a la derecha.</p>
   <div id="fx-mode" role="group" aria-label="Qué versión quieres ver">
    <button type="button" data-cut="100" aria-pressed="false">Solo rodaje</button>
    <button type="button" data-cut="50" aria-pressed="true">Mitad y mitad</button>
@@ -122,20 +122,21 @@
  </div>
  <div id="fx-lens">
   <div id="fx-clip">
-   <img id="fx-poster" alt="">
-   <video id="fx-source" hidden playsinline muted loop preload="none" disablepictureinpicture></video>
+   <video id="fx-source" aria-hidden="true" playsinline webkit-playsinline muted loop preload="none" disablepictureinpicture></video>
+   <img id="fx-poster" alt="" draggable="false">
+   <canvas id="fx-result" aria-hidden="true"></canvas>
    <canvas id="fx-canvas" role="img" aria-label="Antes y después de aplicar los efectos visuales"></canvas>
    <span id="fx-label-a">Sin efectos</span>
    <span id="fx-label-b">Con efectos</span>
-   <div id="fx-knob"><b><svg class="ic" viewBox="0 0 30 18"><path d="m8 3-6 6 6 6m14-12 6 6-6 6M2 9h10m6 0h10"/></svg></b></div>
-   <input type="range" min="0" max="100" step="0.1" value="50" id="fx-wipe" aria-label="Posición de la línea divisoria" aria-describedby="fx-how">
+   <div id="fx-knob" aria-hidden="true"><b><svg class="ic" viewBox="0 0 30 18"><path d="m8 3-6 6 6 6m14-12 6 6-6 6M2 9h10m6 0h10"/></svg></b></div>
+   <input type="range" min="0" max="100" step="0.01" value="50" id="fx-wipe" aria-label="Posición de la línea divisoria" aria-describedby="fx-how">
   </div>
  </div>
  <div class="fx-foot">
   <button id="fx-play" aria-label="Reproducir"><svg class="ic"><use href="#play"/></svg></button>
-  <input id="fx-time" type="range" value="0" min="0" max="4" step="0.001" aria-label="Tiempo de la toma">
-  <output for="fx-time" id="fx-clock"></output>
-  <button id="fx-expand" aria-label="Pantalla completa"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+  <input id="fx-time" type="range" value="0" min="0" max="47" step="1" aria-label="Tiempo de la toma">
+  <span aria-hidden="true" id="fx-clock"></span>
+  <button id="fx-expand" aria-label="Pantalla completa" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
  </div>
  <div id="fx-notice" role="status"></div>
 </div>
@@ -200,6 +201,13 @@
 <section id="participa" class="chapter">
  <div class="wrap">
   <h2><span class="num">04</span>Participa</h2>
+  <div id="casting">
+   <button id="casting-open" type="button" aria-haspopup="dialog">
+    <span class="cast-still"><img alt="" loading="lazy" src="media/avance07.webp"><i></i></span>
+    <span><small><i></i> Casting &nbsp; / &nbsp; BLUEWHALE</small><strong>Participa en la serie</strong><span>Presenta tu perfil con fotos o un vídeo para que lo valore el equipo.</span></span>
+    <b>Presentarme <svg class="ic"><use href="#arr"/></svg></b>
+   </button>
+  </div>
   <div class="co-actions">
    <button id="co-write" class="co-action preview">
     <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 4zm1-7h.1m3.9 0h.1m3.9 0h.1"/></svg>
@@ -263,7 +271,11 @@
     </details>
     <details>
      <summary>¿Qué puedo hacer en la sala?</summary>
-     <p>Busca las tres cintas del escritorio y ajusta la imagen del televisor para abrir la caja. Puedes dibujar con rotuladores, encender la vela y apagar la lámpara para explorar el otro lado de la habitación.</p>
+     <p>Busca las tres cintas del escritorio y ajusta la imagen del televisor para abrir la caja. Examina las fotografías con la lupa, prueba la luz de la vela y escucha las dos caras del casete. También puedes dejar dibujos en la mesa, en el corcho y en la pizarra.</p>
+    </details>
+    <details>
+     <summary>¿Cómo puedo aparecer en la serie?</summary>
+     <p>En <a href="#casting">Casting</a> puedes preparar tu ficha con fotos o un vídeo. El formulario te indicará si puedes enviarla directamente o contactar por privado con producción. El material es para la selección de reparto. Participar no autoriza a publicar tu imagen.</p>
     </details>
     <details id="co-rules">
      <summary>Condiciones de participación</summary>

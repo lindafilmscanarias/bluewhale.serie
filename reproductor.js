@@ -44,9 +44,6 @@
     view?.dispose();
   };
   dialog.addEventListener('close', () => { if (!dialog.open) window.playerPause(); });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) current?.video?.pause();
-  });
 
   window.playerOpen = (ep, sec = 0, options = {}) => {
     window.playerPause();
@@ -66,7 +63,9 @@
     const igLabel = direct ? 'Ver episodio completo en Instagram' : 'Ver el perfil en Instagram';
     const ig = '<a class="pv-ig" target="_blank" rel="noopener noreferrer">'+icon('ig')+'<span>'+igLabel+'</span>'+icon('outside')+'</a>';
     const watchLabel = full ? 'episodio' : 'avance';
-    const card = '<div id="pv-card" '+(has?'hidden':'')+'><span aria-hidden="true">'+code+'</span><p>'+(has?'No se ha podido cargar el '+watchLabel+'.':'Sin avance')+'</p></div>';
+    const card = has
+      ? '<div id="pv-card" hidden><p>No se ha podido cargar el '+watchLabel+'.</p><button type="button" id="pv-retry">'+icon('replay')+'Reintentar</button></div>'
+      : '<div id="pv-card"><span aria-hidden="true">'+code+'</span><p>Sin avance</p></div>';
     root.innerHTML = `
       <div class="pv-heading">
         <p><i></i>${full ? 'Episodio completo' : has ? 'Avance / 4 s' : 'Bluewhale Project'}${title==='Episodio '+code ? '' : ' / EP. '+code}</p>
@@ -76,7 +75,10 @@
         <div id="pv-stage">
           ${card}
           ${has ? `
-            <video id="pv-video" aria-label="${full?'Episodio ':'Avance del episodio '}${code}" preload="auto" muted playsinline></video>
+            <video id="pv-video" aria-label="${full?'Episodio ':'Avance del episodio '}${code}" preload="auto" playsinline webkit-playsinline></video>
+            <div id="pv-load" role="status" hidden><span>Cargando…</span><button type="button" id="pv-reload" hidden>Reintentar</button></div>
+            <button type="button" id="pv-resume" hidden>${icon('play')}Reproducir ${watchLabel}</button>
+            <button type="button" id="pv-hear" hidden>${icon('sound')}Activar sonido</button>
             <div id="pv-end" hidden>
               <button id="pv-again" type="button">${icon('replay')}Repetir ${watchLabel}</button>
               ${ig}
@@ -86,7 +88,7 @@
         <div id="pv-bar">
           ${ctl('play','Reproducir')}
           <span id="pv-now">00:00</span>
-          <input type="range" min="0" max="4" step="0.01" value="0" id="pv-seek" aria-label="Posición en el ${watchLabel}">
+          <input type="range" min="0" max="4" step="any" value="0" id="pv-seek" aria-label="Posición en el ${watchLabel}">
           <span id="pv-total">00:04</span>
           ${ctl('sound','Activar sonido')}
           <input id="pv-volume" type="range" min="0" max="1" value="1" step="0.05" aria-label="Volumen">
@@ -113,14 +115,24 @@
     by('desc').textContent = item.desc;
     const video = by('video');
     const screen = by('screen');
-    const view = current = {video, dispose};
+    const view = current = {dispose};
     const abort = new AbortController();
-    const listen = (element, type, callback) => element.addEventListener(type, callback, {signal:abort.signal});
-    let raf = 0, ready = false, ended = false, length = 4;
+    const listen = (element, type, callback, capture=false) => element.addEventListener(type, callback, {signal:abort.signal,capture});
+    let raf = 0, loadTimer, stallTimer, ready = false, ended = false, length = 4;
+    let soundWanted = options.sound ?? window.foley?.enabled ?? true;
+    const expanded = () => document.fullscreenElement === screen || document.webkitFullscreenElement === screen;
+    function exitScreen() {
+      if (!expanded()) return;
+      const leave = document.exitFullscreen || document.webkitExitFullscreen;
+      leave?.call(document)?.catch?.(()=>{});
+    }
     function dispose() {
       abort.abort();
       cancelAnimationFrame(raf);
-      if (document.fullscreenElement === screen) document.exitFullscreen().catch(() => {});
+      clearTimeout(loadTimer);
+      clearTimeout(stallTimer);
+      dialog.classList.remove('pv-theater');
+      exitScreen();
       if (!video) return;
       video.pause();
       video.removeAttribute('src');
@@ -144,47 +156,85 @@
       next.querySelector('img').src = asset('media/avance'+two(advance)+'.webp');
       const name = window.episodes[advance-1].title;
       next.querySelector('b').textContent = /^Episodio \d+$/.test(name) ? name : two(advance)+' · '+name;
-      next.onclick = () => window.watch(advance,0,{play:true, sound:video ? !video.muted && video.volume>0 : !!options.sound});
+      next.onclick = () => window.watch(advance,0,{play:true, sound:soundWanted});
     }
     if (by('theory')) by('theory').onclick = () => window.theory(ep, Math.floor(absolute()));
-    if (by('full')) by('full').onclick = () => window.watch(ep,0,{full:!full,play:true, sound:video ? !video.muted && video.volume>0 : !!options.sound});
+    if (by('full')) by('full').onclick = () => window.watch(ep,0,{full:!full,play:true, sound:soundWanted});
     if (!has) { external.focus({preventScroll:true}); return; }
     by('room').onclick = () => window.openRoom();
     const range = by('seek');
     const end = by('end');
     const playBtn = by('play');
-    let wantsPlay = options.play ?? full;
+    const counter = by('now'), volume = by('volume'), load = by('load');
+    const hear = by('hear'), resume = by('resume');
+    let dragging = false, resumeDrag = false, lastSeek = 0, dragPointer;
+    let resumeOnShow = document.hidden && (options.play ?? true);
+    let loadPending = false, failed = false, attempt = 0, retryAt = start+target;
+    if (full && item.end) by('total').textContent=clock(item.end);
     playBtn.setAttribute('aria-keyshortcuts','Space K');
     by('sound').setAttribute('aria-keyshortcuts','M');
     by('expand').setAttribute('aria-keyshortcuts','F');
-    const sound = () => {
+    range.disabled = true;
+    function loading(active) {
+      if (active === loadPending) return;
+      loadPending = active;
+      clearTimeout(loadTimer);
+      clearTimeout(stallTimer);
+      load.hidden = by('reload').hidden = true;
+      if (active) {
+        loadTimer = setTimeout(()=>{load.hidden=false;},300);
+        stallTimer = setTimeout(()=>{by('reload').hidden=false;},8500);
+      }
+    }
+    function sound() {
       const muted = video.muted || video.volume===0;
       setIcon('sound', muted?'mute':'sound', muted?'Activar sonido':'Silenciar');
-      by('volume').value = muted ? 0 : video.volume;
-      by('volume').style.setProperty('--pv-at', (100*Number(by('volume').value))+'%');
-    };
-    const render = () => {
-      const t = ended ? length : Math.min(video.currentTime,length);
+      volume.value = muted ? 0 : video.volume;
+      volume.style.setProperty('--pv-at', (100*Number(volume.value))+'%');
+      hear.hidden = !muted || !soundWanted || !resume.hidden || ended || failed;
+    }
+    function setSound(on) {
+      soundWanted = on;
+      if (on && !video.volume) video.volume=1;
+      video.muted = !on;
+      if (window.foley?.enabled !== on) window.foley?.set(on);
+      sound();
+    }
+    function render() {
+      const t = dragging ? range.valueAsNumber : ended ? length : Math.min(video.currentTime,length);
       const text = clock(!full && ended ? 4 : t);
-      if (by('now').textContent !== text) by('now').textContent = text;
-      range.value = t;
-      range.setAttribute('aria-valuetext',t.toFixed(1).replace('.',',')+' de '+Math.round(length)+' segundos');
-      range.style.setProperty('--pv-at', (100*t/length)+'%');
-    };
-    const tick = () => {
-      if (video.paused || current!==view) return;
-      render();
+      if (counter.textContent !== text) counter.textContent = text;
+      if (!dragging) range.value = t;
+      const label = t.toFixed(1).replace('.',',')+' de '+Math.round(length)+' segundos';
+      if (range.getAttribute('aria-valuetext')!==label) range.setAttribute('aria-valuetext',label);
+      range.style.setProperty('--pv-at', (100*t/length).toFixed(2)+'%');
+    }
+    function buffer() {
+      if (!ready) return;
+      const buffered=video.buffered;
+      let seconds = 0;
+      for(let i=0;i<buffered.length;i++) {
+        if (buffered.start(i)<=video.currentTime+.1) seconds=buffered.end(i);
+      }
+      range.style.setProperty('--pv-buffer', Math.min(100,seconds/length*100)+'%');
+    }
+    let lastFrame = 0;
+    function tick(time) {
+      if (video.paused || current!==view || dragging) return;
+      if (time-lastFrame>=32) { render(); lastFrame=time; }
       raf = requestAnimationFrame(tick);
-    };
-    const finish = () => {
-      if (ended) return;
+    }
+    function finish() {
+      if (ended || dragging) return;
       ended = true;
+      loading(false);
       video.pause();
+      hear.hidden = resume.hidden = true;
       end.hidden = false;
       setIcon('play','replay','Repetir '+watchLabel);
       render();
-    };
-    const seek = t => {
+    }
+    function seek(t) {
       if (!ready) return;
       ended = false;
       end.hidden = true;
@@ -192,50 +242,131 @@
       if (t >= length) return finish();
       if (video.paused) setIcon('play','play','Reproducir');
       render();
-    };
-    const play = async () => {
-      if (view!==current) return;
-      if (!ready) { wantsPlay=true; return; }
+    }
+    function fail() {
+      if (failed || view!==current) return;
+      failed=true;
+      retryAt=absolute();
+      ready=false;
+      loading(false);
+      if (dialog.classList.contains('pv-theater')) theater(false);
+      exitScreen();
+      by('card').hidden = false;
+      by('bar').hidden = video.hidden = end.hidden = hear.hidden = resume.hidden = true;
+      if (by('share')) by('share').hidden = true;
+    }
+    function retry() {
+      window.watch(ep,failed ? retryAt : absolute(),{full,play:true,sound:soundWanted});
+    }
+    by('retry').onclick = by('reload').onclick = retry;
+    async function play() {
+      if (view!==current || failed) return;
       if (ended || video.ended) seek(0);
-      try {
-        await video.play();
-      } catch (e) {
-        if (e.name!=='AbortError') message('Pulsa el botón de reproducción para ver el '+watchLabel+'.');
+      resume.hidden = true;
+      video.muted = !soundWanted;
+      sound();
+      loading(true);
+      const id = ++attempt;
+      // Un enlace directo puede carecer de permiso. Reintentar una vez en silencio.
+      for (let pass=0; pass<2; pass++) {
+        try {
+          await video.play();
+          if (id===attempt && current===view && video.readyState>=3) loading(false);
+          return;
+        } catch (e) {
+          if (view!==current || id!==attempt || failed) return;
+          if (e.name==='AbortError') return loading(false);
+          if (video.error || e.name==='NotSupportedError') return fail();
+          if (video.muted || pass>0) break;
+          video.muted = true;
+          sound();
+        }
+      }
+      loading(false);
+      hear.hidden = true;
+      resume.hidden = false;
+      setIcon('play','play','Reproducir');
+    }
+    const toggle = () => video.paused ? play() : video.pause();
+    playBtn.onclick = resume.onclick = toggle;
+    video.onclick = () => !hear.hidden ? hear.click() : toggle();
+    by('again').onclick = () => { play(); playBtn.focus({preventScroll:true}); };
+    hear.onclick = () => {
+      setSound(true);
+      if (!ended) play();
+    };
+    by('sound').onclick = () => {
+      if (!hear.hidden) return hear.click();
+      setSound(video.muted || video.volume===0);
+    };
+    volume.oninput = () => {
+      video.volume = volume.valueAsNumber;
+      setSound(video.volume>0);
+    };
+    // El control sigue al dedo de inmediato. Solo se pide una posición nueva
+    // al decodificador si ya ha terminado la búsqueda anterior.
+    range.onpointerdown = e => {
+      if (!ready || e.button!==0 || !e.isPrimary) return;
+      dragging=true;
+      dragPointer=e.pointerId;
+      resumeDrag=!video.paused;
+      video.pause();
+      lastSeek=0;
+    };
+    range.oninput = () => {
+      const t = range.valueAsNumber;
+      if (!dragging) return seek(t);
+      render();
+      end.hidden=true;
+      const now=performance.now();
+      if (!video.seeking && now-lastSeek>110) {
+        video.currentTime=t;
+        lastSeek=now;
       }
     };
-    const toggle = () => video.paused ? play() : video.pause();
-    const failed = () => {
-      ready = false;
-      by('card').hidden = false;
-      by('bar').hidden = video.hidden = end.hidden = true;
-      if (by('share')) by('share').hidden = true;
-    };
-    playBtn.onclick = toggle;
-    video.onclick = toggle;
-    by('again').onclick = () => { play(); playBtn.focus({preventScroll:true}); };
-    by('sound').onclick = () => {
-      video.muted = !(video.muted || video.volume===0);
-      if (!video.volume) video.volume=1;
-      sound();
-    };
-    by('volume').oninput = e => {
-      video.volume = Number(e.target.value);
-      video.muted = false;
-      sound();
-    };
-    range.oninput = () => seek(range.valueAsNumber);
+    function commitDrag(e) {
+      if (!dragging || (e.pointerId!==undefined && e.pointerId!==dragPointer)) return;
+      dragging=false;
+      seek(range.valueAsNumber);
+      if (resumeDrag && !ended && !document.hidden) play();
+    }
+    listen(window,'pointerup',commitDrag);
+    listen(window,'pointercancel',commitDrag);
+    listen(range,'change',commitDrag);
+    function fullscreen() {
+      const big = expanded() || dialog.classList.contains('pv-theater');
+      setIcon('expand',big?'shrink':'expand',big?'Salir de pantalla completa':'Pantalla completa');
+    }
+    function theater(active) {
+      dialog.classList.toggle('pv-theater',active);
+      dialog.scrollTop=0;
+      fullscreen();
+    }
     by('expand').onclick = async () => {
+      if (dialog.classList.contains('pv-theater')) return theater(false);
+      if (expanded()) return exitScreen();
+      // iPhone admite el modo nativo del vídeo aunque el contenedor no lo admita.
       try {
-        if (document.fullscreenElement === screen) await document.exitFullscreen();
-        else if (screen.requestFullscreen) await screen.requestFullscreen();
-        else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
-        else throw Error();
-      } catch { message('Este navegador no permite la pantalla completa.'); }
+        if (screen.requestFullscreen && document.fullscreenEnabled!==false) {
+          await screen.requestFullscreen(); return;
+        }
+        if (screen.webkitRequestFullscreen && document.webkitFullscreenEnabled) {
+          screen.webkitRequestFullscreen(); return;
+        }
+      } catch {}
+      if (view!==current) return;
+      try {
+        if (video.webkitEnterFullscreen && ready && !ended) {
+          video.webkitEnterFullscreen(); return;
+        }
+      } catch {}
+      theater(true);
     };
-    listen(screen,'fullscreenchange', () => {
-      const expanded = document.fullscreenElement === screen;
-      setIcon('expand',expanded?'shrink':'expand',expanded?'Salir de pantalla completa':'Pantalla completa');
-    });
+    listen(document,'fullscreenchange',fullscreen);
+    listen(document,'webkitfullscreenchange',fullscreen);
+    listen(dialog,'cancel',e=>{
+      if(dialog.classList.contains('pv-theater')) { e.preventDefault(); theater(false); }
+    },true);
     listen(dialog,'keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey || !ready || e.target.matches('input:not(#pv-seek)')) return;
       if (e.key===' ' && e.target.closest('button,a')) return;
@@ -250,30 +381,53 @@
     listen(video,'play', () => {
       message('');
       setIcon('play','pause','Pausar');
-      cancelAnimationFrame(raf);
-      tick();
     });
-    listen(video,'pause', () => {
+    listen(video,'playing', () => {
+      loading(false);
+      resume.hidden = true;
       cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(tick);
+    });
+    listen(video,'waiting',()=>{ if (!video.paused && !ended && !dragging) loading(true); });
+    listen(video,'pause', () => {
+      if (!video.paused) return;
+      cancelAnimationFrame(raf);
+      loading(false);
       if (!ended) setIcon('play','play','Reproducir');
     });
     listen(video,'ended', finish);
-    listen(video,'error',failed);
+    listen(video,'error',fail);
     listen(video,'volumechange',sound);
+    listen(video,'progress',buffer);
+    listen(video,'seeked',()=>{
+      buffer();
+      if (video.currentTime>=length && !dragging) finish();
+      else if (!video.paused && video.readyState>=3) loading(false);
+    });
     listen(video,'loadedmetadata', () => {
-      if (!Number.isFinite(video.duration) || video.duration<=0) return failed();
-      by('screen').style.setProperty('--pv-aspect',video.videoWidth/video.videoHeight || aspect);
+      if (!Number.isFinite(video.duration) || video.duration<=0) return fail();
+      screen.style.setProperty('--pv-aspect',video.videoWidth/video.videoHeight || aspect);
       length=full ? video.duration : Math.min(4,video.duration);
       by('total').textContent=clock(full ? length : 4);
       range.max=length;
+      range.disabled=false;
       ready = true;
       if(target>0 && target<length) seek(target);
+      buffer();
       render();
-      if (wantsPlay && !document.hidden) play();
     });
     listen(video,'timeupdate',()=> {
-      if (!ready || ended) return;
-      if (video.currentTime >= length) finish(); else render();
+      if (ready && !ended && !dragging && video.paused) render();
+    });
+    listen(document,'visibilitychange', () => {
+      if (document.hidden) {
+        resumeOnShow = (!video.paused || (dragging && resumeDrag)) && !ended;
+        dragging=false;
+        video.pause();
+      } else if (resumeOnShow) {
+        resumeOnShow = false;
+        play();
+      }
     });
     by('url').onclick = () => by('url').select();
     if (by('share')) by('share').onclick = async () => {
@@ -317,7 +471,8 @@
       }
     };
     if (!full) video.poster = asset('media/avance'+code+'.webp');
-    video.muted = !options.sound;
+    video.playsInline = true;
+    video.muted = !soundWanted;
     if (files.vtt && full) {
       const cc = document.createElement('track');
       cc.kind = 'captions';
@@ -330,6 +485,8 @@
     video.src = asset(files.src);
     sound();
     playBtn.focus({preventScroll:true});
+    // Safari necesita el gesto original. Esperar a loadedmetadata pierde ese permiso.
+    if (!resumeOnShow && (options.play ?? true)) play();
   };
 })();
 
@@ -568,6 +725,69 @@
 
 /* desglose.js */
 (() => {
+  // Los visores de Blender y de rodaje comparten gestos y teclado. La medida
+  // se toma al pulsar y solo se escribe una posición por refresco de pantalla.
+  window.bindComparison = (frame, grip, control, update) => {
+    let drag = null, scheduled = 0;
+    function set(value) {
+      control.value = Math.max(0, Math.min(100, value));
+      update(true);
+    }
+    control.addEventListener('input', () => update(true));
+    control.addEventListener('keydown', e => {
+      const step = { ArrowLeft:-1, ArrowRight:1, ArrowDown:-1, ArrowUp:1, PageDown:-10, PageUp:10 }[e.key];
+      if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      set(control.valueAsNumber + step * (e.shiftKey ? 5 : 1));
+    });
+    if (!window.PointerEvent) return;
+    frame.classList.add('bw-pointer');
+
+    function draw() {
+      scheduled = 0;
+      if (drag) set(100 * (drag.x - drag.left) / drag.width);
+    }
+    function cancel() {
+      if (scheduled) cancelAnimationFrame(scheduled);
+      scheduled = 0;
+      drag = null;
+      frame.classList.remove('scrubbing');
+    }
+    frame.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || drag || control.hidden) return;
+      const { left, width } = frame.getBoundingClientRect();
+      if (!width) return;
+      const immediate = e.pointerType !== 'touch' || grip.contains(e.target);
+      drag = { id:e.pointerId, x:e.clientX, origin:e.clientX, y:e.clientY, left, width, active:immediate };
+      frame.setPointerCapture(e.pointerId);
+      if (e.pointerType !== 'touch') control.focus({ preventScroll:true });
+      if (immediate) {
+        frame.classList.add('scrubbing');
+        draw();
+      }
+    });
+    frame.addEventListener('pointermove', e => {
+      if (e.pointerId !== drag?.id) return;
+      if (!drag.active) {
+        // Si el gesto empieza fuera del tirador, sigue siendo posible deslizar la página.
+        const dx = Math.abs(e.clientX - drag.origin);
+        if (dx < 4 || dx < Math.abs(e.clientY - drag.y)) return;
+        drag.active = true;
+        frame.classList.add('scrubbing');
+      }
+      drag.x = e.clientX;
+      if (!scheduled) scheduled = requestAnimationFrame(draw);
+    });
+    frame.addEventListener('pointerup', e => {
+      if (e.pointerId !== drag?.id) return;
+      if (drag.active || Math.abs(e.clientY - drag.y) < 8) set(100 * (e.clientX - drag.left) / drag.width);
+      cancel();
+    });
+    for (const name of ['pointercancel','lostpointercapture']) {
+      frame.addEventListener(name, e => { if (e.pointerId === drag?.id) cancel(); });
+    }
+  };
+
   function init() {
     const root = document.getElementById('desglose');
     if (!root || root.querySelector('input')) return;
@@ -607,12 +827,12 @@
       <img class="bw-clay" alt="" loading="lazy" decoding="async">
       <span class="bw-before" aria-hidden="true">Antes <b>Modelo 3D</b></span>
       <span class="bw-after" aria-hidden="true">Después <b>Acabado final</b></span>
-      <input type="range" min="0" max="100" step="1" value="44">
-      <span class="bw-grip" aria-hidden="true">
+      <input type="range" min="0" max="100" step="0.01" value="44">
+      <span class="bw-divider" aria-hidden="true"><span class="bw-grip">
         <svg viewBox="0 0 32 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M9 4 3 10l6 6M3 10h10"/><path d="m23 4 6 6-6 6m6-6H19"/>
         </svg>
-      </span>`;
+      </span></span>`;
     const src = file => window.assets?.[file] || file;
     const before = frame.querySelector('.bw-clay');
     const after = frame.querySelector('.bw-final');
@@ -656,7 +876,8 @@
     }));
 
     const labels = [frame.querySelector('.bw-before'), frame.querySelector('.bw-after')];
-    let thresholds = [0, 0];
+    const divider = frame.querySelector('.bw-divider');
+    let thresholds = [0, 0], spoken = -1;
 
     function measure() {
       const width = frame.clientWidth || 1;
@@ -666,16 +887,21 @@
 
     function update() {
       const percent = control.valueAsNumber;
-      control.setAttribute('aria-valuetext',
-        percent + ' % del modelo sin texturas y ' + (100 - percent) + ' % del acabado final');
-      frame.style.setProperty('--bw-cut', percent + '%');
+      const rounded = Math.round(percent);
+      if (rounded !== spoken) {
+        spoken = rounded;
+        control.setAttribute('aria-valuetext',
+          rounded + ' % del modelo sin texturas y ' + (100 - rounded) + ' % del acabado final');
+      }
+      before.style.clipPath = 'inset(0 ' + (100 - percent) + '% 0 0)';
+      divider.style.transform = 'translate3d(' + percent + '%,0,0)';
       // Ocultar el rótulo si la línea está demasiado cerca para leerlo completo.
       labels.forEach((label, index) => {
         const space = index ? 100 - percent : percent;
         label.style.opacity = space > thresholds[index] ? '1' : '0';
       });
     }
-    control.addEventListener('input', update);
+    window.bindComparison(frame, divider, control, update);
     if (window.ResizeObserver) {
       const sizes = new ResizeObserver(measure);
       [frame, ...labels].forEach(el => sizes.observe(el));
@@ -683,39 +909,363 @@
     document.fonts?.ready.then(measure);
     measure();
 
-    // Dejar libre el desplazamiento vertical de la página en pantallas táctiles.
-    let active = null;
-    function move(event) {
-      const rect = frame.getBoundingClientRect();
-      control.value = Math.round(100 * (event.clientX - rect.left) / rect.width);
-      update();
-    }
-    frame.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || active) return;
-      frame.setPointerCapture(event.pointerId);
-      active = { id: event.pointerId, x: event.clientX, dragging: event.pointerType !== 'touch' };
-      if (active.dragging) {
-        control.focus({ preventScroll: true });
-        move(event);
-      }
-    });
-    frame.addEventListener('pointermove', event => {
-      if (active?.id !== event.pointerId) return;
-      if (Math.abs(event.clientX - active.x) > 4) active.dragging = true;
-      if (active.dragging) move(event);
-    });
-    frame.addEventListener('pointerup', event => {
-      if (active?.id === event.pointerId) {
-        move(event);
-        active = null;
-      }
-    });
-    frame.addEventListener('lostpointercapture', event => {
-      if (active?.id === event.pointerId) active = null;
-    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+})();
+
+;
+
+/* casting.js */
+/* Ficha de casting. Ningún adjunto viaja al servidor hasta confirmar el envío. */
+(() => {
+  'use strict';
+  const modal = document.createElement('dialog');
+  modal.id = 'casting-form';
+  modal.setAttribute('aria-labelledby', 'cast-title');
+  const profile = 'https://www.instagram.com/bluewhale.project_/';
+  const ig = '<a href="' + profile + '" target="_blank" rel="noopener noreferrer">@bluewhale.project_</a>';
+  const svg = (paths, size=24) => '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'+paths+'</svg>';
+  const cross = svg('<path d="M5 5l14 14m0-14L5 19"/>',20);
+  const photo = svg('<rect x="2.5" y="4" width="19" height="16" rx="1"/><circle cx="8" cy="9" r="1.6"/><path d="m3 17 5-4 3 2 5-6 6 6"/>');
+  const film = svg('<rect x="2" y="5" width="14" height="14" rx="1"/><path d="m16 10 6-4v12l-6-4"/>');
+  const arrow = svg('<path d="M2 12h20m-8-8 8 8-8 8"/>',21);
+  modal.innerHTML = `
+    <div class="cast-head">
+      <span><i></i> BLUEWHALE <span>/</span> CASTING</span>
+      <button type="button" data-close aria-label="Cerrar el casting">${cross}</button>
+    </div>
+    <div class="cast-in">
+      <h2 id="cast-title" tabindex="-1">Participa en la serie</h2>
+      <p class="cast-lead" id="cast-lead" role="status"></p>
+      <form method="dialog" id="cast-entry" autocomplete="off">
+        <fieldset>
+          <div class="cast-columns">
+            <section aria-labelledby="cast-about">
+              <h3 id="cast-about"><span>01</span> Tu perfil</h3>
+              <label>Nombre o nombre artístico
+                <input name="name" maxlength="80" required placeholder="Cómo te llamas">
+              </label>
+              <label>Correo o @ de Instagram
+                <input name="contact" maxlength="120" required autocapitalize="none" spellcheck="false" placeholder="Para poder contactarte">
+              </label>
+              <div class="cast-half">
+                <label>Me interesa
+                  <select name="area" required>
+                    <option>Interpretación</option><option>Figuración</option><option>Voz</option><option>Otro perfil</option>
+                  </select>
+                </label>
+                <label>Ciudad <span>Opcional</span>
+                  <input name="city" maxlength="80" placeholder="Tu ciudad">
+                </label>
+              </div>
+              <label>Sobre ti <span>Opcional</span>
+                <textarea rows="3" name="bio" maxlength="500" placeholder="¿Qué papel te gustaría interpretar?"></textarea>
+              </label>
+            </section>
+            <section aria-labelledby="cast-material" class="cast-files">
+              <h3 id="cast-material"><span>02</span> Tu material</h3>
+              <p>Elige al menos una foto o un vídeo. Prueba a grabar tu reacción al oír un teléfono que está desenchufado.</p>
+              <div class="cast-bin">
+                <input type="file" id="cast-photo" accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp" multiple aria-describedby="cast-types cast-warning">
+                <label for="cast-photo">${photo}<b>Añadir fotos</b><span id="cast-photo-total">0 / 3</span></label>
+                <input type="file" id="cast-video" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" aria-describedby="cast-types cast-warning">
+                <label for="cast-video">${film}<b>Añadir vídeo</b><span id="cast-video-total">0 / 1</span></label>
+              </div>
+              <p id="cast-types">Fotos en JPG, PNG o WebP de hasta 8 MB cada una. Vídeo en MP4, MOV o WebM de hasta 50 MB.</p>
+              <div id="cast-warning" role="alert"></div>
+              <div id="cast-preview"></div>
+            </section>
+          </div>
+          <label class="cast-agree">
+            <input type="checkbox" name="consent" value="1" required>
+            <span id="cast-consent"></span>
+          </label>
+          <p id="cast-privacy"></p>
+        </fieldset>
+        <div id="cast-error" role="alert"></div>
+        <div class="cast-actions">
+          <button type="submit" id="cast-submit" class="cast-primary" disabled><span></span>${arrow}</button>
+          <button type="button" id="cast-stop" hidden>Cancelar envío</button>
+        </div>
+      </form>
+      <section id="cast-handoff" hidden>
+        <label>Mensaje para producción<textarea id="cast-text" readonly rows="6"></textarea></label>
+        <div class="cast-actions">
+          <button type="button" id="cast-copy">Copiar mensaje</button>
+          <a href="${profile}" target="_blank" rel="noopener noreferrer" class="cast-primary">Abrir Instagram ${arrow}</a>
+        </div>
+        <p id="cast-reminder"></p>
+        <div id="cast-native" hidden>
+          <p>Si tu móvil lo permite, elige Instagram y el chat privado de @bluewhale.project_ en el menú de compartir. Comprueba el destinatario antes de enviar.</p>
+          <button type="button" id="cast-share">Compartir archivos…</button>
+        </div>
+        <p role="status" id="cast-feedback"></p>
+        <button type="button" id="cast-edit">← Editar ficha</button>
+      </section>
+      <section id="cast-sent" hidden>
+        <p id="cast-reference"></p>
+        <p id="cast-receipt"></p>
+        <button type="button" class="cast-primary" data-close>Volver a la serie ${arrow}</button>
+      </section>
+    </div>`;
+  document.body.append(modal);
+  const el = key => modal.querySelector('#cast-'+key);
+  const entry = el('entry'), fields = entry.elements;
+  const submit = el('submit'), preview = el('preview');
+  const api = '/api/casting';
+  const files = [];
+  let mode = '', task = null;
+
+  function title(text, lead) {
+    el('title').textContent = text;
+    el('lead').textContent = lead;
+    el('title').focus({preventScroll:true});
+    modal.scrollTop = 0;
+  }
+  function showForm() {
+    el('handoff').hidden = el('sent').hidden = true;
+    entry.hidden = false;
+    title('Participa en la serie', el('lead').textContent);
+    setMode(mode);
+  }
+  function busy(value) {
+    entry.querySelector('fieldset').disabled = value;
+    entry.setAttribute('aria-busy', String(value));
+    submit.disabled = value || !mode;
+    submit.querySelector('span').textContent = value ? 'Enviando…' : ({
+      demo:'Probar el envío', direct:'Enviar candidatura', manual:'Preparar mensaje', '':'Un momento…'
+    })[mode];
+    el('stop').hidden = !value;
+  }
+  function setMode(next) {
+    mode = next;
+    modal.dataset.mode = mode;
+    el('lead').textContent = ({
+      demo:'Prueba privada. Usa solo datos y archivos ficticios. La ficha se guarda temporalmente en el servidor de prueba y no llega a producción.',
+      direct:'Envía tu presentación en privado al equipo de casting de BLUEWHALE.',
+      manual:'La entrega se hace por mensaje privado en Instagram. Prepara tu ficha aquí y adjunta los archivos en el chat.',
+      '':'Comprobando cómo enviar tu candidatura…'
+    })[mode];
+    el('consent').textContent = mode === 'demo'
+      ? 'Confirmo que el material es de prueba y autorizo su uso temporal en esta demostración.'
+      : 'Tengo permiso para enviar este material y autorizo al equipo de BLUEWHALE a revisarlo y contactarme para el casting.';
+    el('privacy').innerHTML = mode === 'direct'
+      ? 'Solo el equipo de selección tendrá acceso. Eliminaremos tu ficha y tus archivos a los 90 días. Para retirarlos antes, escribe a '+ig+'.'
+      : mode === 'manual'
+      ? 'La web no guarda tu ficha. Al enviarla por Instagram, se aplican las condiciones de esa plataforma. Para retirarla, escribe a '+ig+'.'
+      : '';
+    busy(false);
+  }
+  async function check() {
+    if (!/^https?:$/.test(location.protocol) || /(^|\.)github\.io$/i.test(location.hostname)) {
+      setMode('manual');
+      return;
+    }
+    const controller = task = new AbortController();
+    const timer = setTimeout(()=>controller.abort(), 4500);
+    let next = 'manual';
+    try {
+      const result = await fetch(api,{signal:controller.signal, cache:'no-store', redirect:'error', credentials:'same-origin', referrerPolicy:'no-referrer'});
+      if (result.ok) {
+        const config = await result.json();
+        if (config.enabled === true) next = config.demo === true ? 'demo' : 'direct';
+      }
+    } catch { /* En una copia estática la entrega es manual. */ }
+    finally {
+      clearTimeout(timer);
+      if (task === controller && modal.open) { task = null; setMode(next); }
+    }
+  }
+
+  function updateCounts() {
+    for (const [kind,limit] of [['photo',3],['video',1]]) {
+      const n = files.filter(item=>item.kind===kind).length;
+      el(kind+'-total').textContent = n+' / '+limit;
+      el(kind).disabled = n >= limit;
+    }
+  }
+  function remove(item) {
+    const index = files.indexOf(item);
+    if (index < 0) return;
+    const video = item.card.querySelector('video');
+    if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
+    URL.revokeObjectURL(item.url);
+    item.card.remove();
+    files.splice(index,1);
+    el('warning').textContent = '';
+    updateCounts();
+  }
+  function reset() {
+    task?.abort();
+    task = null;
+    [...files].forEach(remove);
+    entry.reset();
+    fields.name.setCustomValidity('');
+    fields.contact.setCustomValidity('');
+    el('text').value = '';
+    for (const key of ['feedback','error','warning','reminder','receipt','reference']) el(key).textContent = '';
+    mode = '';
+  }
+  function add(file,kind) {
+    const video = kind==='video', limit = video ? 50 : 8;
+    if (files.filter(item=>item.kind===kind).length >= (video ? 1 : 3)) {
+      return video ? 'Solo puedes añadir un vídeo.' : 'Puedes añadir hasta tres fotos.';
+    }
+    if (!file.size) return 'El archivo está vacío.';
+    if (file.size > limit*1024*1024) return (video ? 'El vídeo' : 'Cada foto')+' puede pesar hasta '+limit+' MB.';
+    const allowed = video ? /^(video\/(mp4|quicktime|webm))$/i : /^image\/(jpeg|png|webp)$/i;
+    const extension = video ? /\.(mp4|mov|webm)$/i : /\.(jpe?g|png|webp)$/i;
+    if (!(file.type ? allowed.test(file.type) : extension.test(file.name)))
+      return video ? 'Elige un vídeo MP4, MOV o WebM.' : 'Elige una imagen JPG, PNG o WebP.';
+    if (files.some(x=>x.file.name===file.name && x.file.size===file.size && x.file.lastModified===file.lastModified))
+      return 'Ya has añadido ese archivo.';
+    const card = document.createElement('figure');
+    card.className = 'cast-'+kind;
+    const item = {file,kind,card,url:URL.createObjectURL(file)};
+    const media = document.createElement(video?'video':'img');
+    media.setAttribute('aria-label',file.name);
+    media.addEventListener('error',()=>{
+      if (!files.includes(item)) return;
+      if (video) {
+        media.hidden = true;
+        const note = document.createElement('small');
+        note.textContent='Este navegador no puede previsualizar el vídeo. Puedes enviarlo igualmente.';
+        card.prepend(note);
+      } else {
+        remove(item);
+        el('warning').textContent='No hemos podido abrir esa foto. Elige otra.';
+      }
+    },{once:true});
+    if (video) {
+      media.controls = true;
+      media.preload = 'metadata';
+      media.playsInline = true;
+    } else media.alt = file.name;
+    const caption = document.createElement('figcaption');
+    caption.textContent = file.name;
+    const del = document.createElement('button');
+    del.type='button';
+    del.innerHTML=cross;
+    del.setAttribute('aria-label','Quitar '+file.name);
+    del.onclick=()=>{remove(item);el(kind).focus({preventScroll:true});};
+    card.append(media,caption,del);
+    files.push(item);
+    preview.append(card);
+    media.src=item.url;
+    return '';
+  }
+  for(const kind of ['photo','video']) {
+    const input=el(kind);
+    input.onchange=()=>{
+      const issues = [...input.files].map(file=>add(file,kind)).filter(Boolean);
+      input.value='';
+      el('warning').textContent = [...new Set(issues)].join(' ');
+      updateCounts();
+    };
+  }
+  fields.name.oninput = () => fields.name.setCustomValidity('');
+  fields.contact.oninput = () => fields.contact.setCustomValidity('');
+  function pauseVideo() { preview.querySelector('video')?.pause(); }
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) pauseVideo(); });
+
+  function handoff(data) {
+    const msg = [
+      'Hola, me presento al casting de BLUEWHALE.',
+      data.name+' · '+data.area+(data.city?' · '+data.city:''),
+      data.contact, data.bio, el('consent').textContent
+    ];
+    el('text').value = msg.filter(Boolean).join('\n');
+    el('reminder').textContent = 'Adjunta en el chat '+(files.length===1?'el archivo elegido':'los '+files.length+' archivos elegidos')+'. El mensaje y los archivos se envían por separado.';
+    el('feedback').textContent='';
+    let canShare=false;
+    try { canShare=!!navigator.share && !!navigator.canShare?.({files:files.map(x=>x.file)}); } catch {}
+    el('native').hidden = !canShare;
+    entry.hidden=true;
+    el('handoff').hidden=false;
+    title('Tu ficha está lista','Aún no se ha enviado nada. Copia el mensaje y envíalo por privado a @bluewhale.project_.');
+  }
+  el('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(el('text').value);
+      el('feedback').textContent = 'Mensaje copiado. Pégalo en el chat de Instagram.';
+    } catch {
+      el('text').focus(); el('text').select();
+      el('feedback').textContent='Copia el texto seleccionado y pégalo en el chat de Instagram.';
+    }
+  };
+  el('share').onclick=async () => {
+    try {
+      await navigator.share({files:files.map(x=>x.file)});
+      el('feedback').textContent='Comprueba en el chat que el mensaje y los archivos han llegado a @bluewhale.project_.';
+    } catch (e) {
+      el('feedback').textContent = e.name==='AbortError'?'Has cancelado la acción.':'Adjunta los archivos directamente en el chat de Instagram.';
+    }
+  };
+  el('edit').onclick = showForm;
+  el('stop').onclick = () => task?.abort();
+  entry.onsubmit = async e => {
+    e.preventDefault();
+    if (task || !mode || !modal.open) return;
+    const data = Object.fromEntries([...new FormData(entry)].map(([key,v])=>[key,v.trim()]));
+    fields.name.setCustomValidity(data.name?'':'Escribe tu nombre o tu nombre artístico.');
+    fields.contact.setCustomValidity(/^(@[-A-Za-z0-9._]{1,60}|[^\s@]+@[^\s@]+\.[^\s@]+)$/.test(data.contact)?'':'Escribe tu correo o tu usuario de Instagram con @.');
+    if (!entry.reportValidity()) return;
+    el('error').textContent = '';
+    if (!files.length) {
+      el('warning').textContent='Añade al menos una foto o un vídeo.';
+      el('photo').focus();
+      return;
+    }
+    pauseVideo();
+    if (mode === 'manual') { handoff(data); return; }
+    const body = new FormData();
+    for(const [name,value] of Object.entries(data)) body.append(name,value);
+    for(const item of files) body.append('files',item.file);
+    const controller = task = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),180000);
+    busy(true);
+    try {
+      const response = await fetch(api,{
+        method:'POST', body, signal:controller.signal, cache:'no-store', redirect:'error', credentials:'same-origin', referrerPolicy:'no-referrer'
+      });
+      const result = await response.json().catch(()=>({}));
+      if (task!==controller || !modal.open) return;
+      if (!response.ok || !result.ok || !result.id) {
+        el('error').textContent = typeof result.error==='string' ? result.error :
+          response.status===413 ? 'Los archivos superan el límite del servidor. Prueba con archivos más pequeños.' :
+          'No se ha podido confirmar la entrega. Inténtalo más tarde.';
+        return;
+      }
+      const demo=mode==='demo'||result.demo===true;
+      reset();
+      entry.hidden = true;
+      el('sent').hidden=false;
+      title(demo ? 'Prueba guardada' : 'Candidatura recibida',demo ?
+        'Los datos son temporales y no se han enviado al equipo de producción.' :
+        'Gracias por presentarte. Si tu perfil encaja, el equipo se pondrá en contacto contigo.');
+      el('reference').textContent='Referencia · '+result.id;
+      el('receipt').innerHTML=demo?'Puedes cerrar esta prueba.':'Guarda tu referencia. Para retirar tu candidatura, escríbenos a '+ig+'.';
+    } catch {
+      if (task===controller && modal.open) el('error').textContent=controller.signal.aborted
+        ? 'Envío interrumpido. No podemos confirmar si llegó tu ficha.'
+        : 'No hemos podido confirmar la entrega. Comprueba tu conexión e inténtalo de nuevo.';
+    } finally {
+      clearTimeout(timer);
+      if (task===controller) {task=null;busy(false);}
+    }
+  };
+  function openCasting() {
+    if (modal.open) return;
+    window.closeDialogs?.();
+    reset();
+    modal.showModal();
+    showForm();
+    check();
+  }
+  modal.addEventListener('close',()=>{ if (!modal.open) reset(); });
+  document.getElementById('casting-open')?.addEventListener('click', openCasting);
+  window.openCasting = openCasting;
 })();
 
 ;
@@ -731,10 +1281,77 @@
   const clamp = (x,lo,hi) => Math.min(hi,Math.max(lo,x));
   const vary = () => .94 + Math.random()*.12;
   const panAt = x => clamp((x/innerWidth-.5)*1.13,-.65,.65);
-  let ctx, main, fx, air, roomSend, noise, enabled=false, inside=false, dark=false;
+  let ctx, main, fx, air, roomSend, noise, enabled=true, inside=false, dark=false;
   let pen, currentGroup, lastTick=0, lastHover=0, swing=0;
+  let wind, bellTimer, count=0, portada=true, listening=false, bootFailed=false;
   const events = new Map(), ambience = new Set();
-  const ready = () => enabled && ctx && !document.hidden;
+  const ready = () => enabled && ctx?.state==='running' && !document.hidden;
+  function paintSound(){
+    if(!toggle)return;
+    const pending=enabled && ctx?.state!=='running';
+    const on=enabled && !pending;
+    const label=on?'Silenciar':'Activar sonido';
+    toggle.dataset.pending=String(pending);
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.setAttribute('aria-label',label);
+    toggle.title=label;
+    document.getElementById('hear-intro').hidden=!pending;
+  }
+  // Cuatro capas de viento y una campana de parciales inarmónicos. Cada golpe
+  // termina de forma natural, sin un corte en el bucle de cinco segundos.
+  function church(){
+    if(!ctx)return;
+    const active=ready() && portada && !inside && !document.querySelector('dialog[open]');
+    if(active && !listening){
+      listening=true;
+      for(const [hz,vol,pan,speed] of [[169,.15,-.26,.78],[319,.059,.3,.57],[920,.016,-.42,.84],[1820,.006,.42,.96]]){
+        const {f,source}=hiss(node(vol,stage(pan,wind)),hz,1.05,speed);
+        const swell=ctx.createOscillator();
+        swell.frequency.value=.045+speed*.051;
+        swell.connect(node(hz*.31,f.frequency));
+        swell.start();source.start(0,speed*1.7);
+      }
+      for(const freq of [73.41,110,146.83,147.2,219.6]){
+        const o=ctx.createOscillator();
+        o.frequency.value=freq;
+        o.connect(node(freq<90?.019:freq>200?.005:.009,wind));
+        o.start();
+      }
+    }
+    if(!active){
+      clearTimeout(bellTimer);bellTimer=0;
+    }else if(!bellTimer){
+      const chime=()=>{
+        if(!ready()||!portada||inside||document.querySelector('dialog[open]')){bellTimer=0;return;}
+        const base=(count++%4===3?164.8:146.83);
+        for(const [ratio,amp,d] of [[.5,.018,6],[1,.064,8.2],[1.003,.024,7.8],[1.199,.023,4.4],[1.504,.014,5.9],[2.015,.026,3.8],[2.741,.007,2.1],[4.12,.004,1.8]]){
+          const osc=ctx.createOscillator(), envelope=node(0,wind);
+          const now=ctx.currentTime;
+          osc.frequency.value=base*ratio;
+          envelope.gain.setValueAtTime(.00001,now);
+          envelope.gain.linearRampToValueAtTime(amp,now+.04);
+          envelope.gain.exponentialRampToValueAtTime(.00001,now+d);
+          osc.connect(envelope);
+          osc.start();osc.stop(now+d+.1);
+        }
+        bellTimer=setTimeout(chime, count%3===1?5900:15600);
+      };
+      bellTimer=setTimeout(chime,count?3800:420);
+    }
+    fade(wind.gain,active?.91:0,active?.38:.035);
+  }
+  function home(on){portada=on;church()}
+  function wake(){
+    if(!enabled||bootFailed||document.hidden)return;
+    try{
+      boot();
+      if(ctx.state!=='running')ctx.resume().catch(paintSound);
+    }catch{bootFailed=true;}
+    paintSound();
+    roomTone();mix();
+  }
+  function bus(){if(enabled&&!ready())wake();return ctx&&main?{ctx,out:main}:null}
+
   function node(gain, out) {
     const g=ctx.createGain();
     g.gain.value=gain;
@@ -794,6 +1411,8 @@
     main=node(0,limit);
     fx=node(1,main);
     air=node(0,main);
+    wind=node(0,main);
+    ctx.addEventListener('statechange',()=>{paintSound();roomTone();mix()});
     noise=buffer(2.4);
     const reverb=ctx.createConvolver();
     reverb.buffer=buffer(.42,true);
@@ -806,7 +1425,8 @@
   function mix() {
     if(!ctx)return;
     const playing=inside && !$('#g-video')?.paused;
-    const quiet=!ready() || !!$('#player[open]');
+    const quiet=!ready() || !!$('#player[open],#casting-form[open]');
+    church();
     fade(main.gain,quiet ? 0 : .89,quiet ? .006 : .025);
     fade(fx.gain,playing ? .53 : 1,playing ? .045 : .06);
     fade(air.gain,inside&&ready() ? (playing ? .18 : dark ? .52 : 1) : 0,inside&&ready() ? .16 : .012);
@@ -842,21 +1462,9 @@
     cancel();
   }
   function set(on) {
-    if(on) {
-      try {
-        boot();
-        ctx.resume().catch(()=>{ if(enabled)set(false); });
-      } catch { on=false; }
-    }
-    enabled=on;
-    if(!enabled)silence();
-    roomTone();
-    mix();
-    if(toggle) {
-      toggle.setAttribute('aria-pressed',String(enabled));
-      toggle.title=enabled?'Silenciar efectos':'Activar sonido';
-      toggle.setAttribute('aria-label',toggle.title);
-    }
+    enabled=!!on;
+    if(enabled){bootFailed=false;wake()}
+    else {silence();mix();paintSound()}
     window.dispatchEvent(new Event('foleychange'));
     if(enabled) hit('on');
   }
@@ -888,7 +1496,7 @@
     return t;
   }
   function hit(name,pan=0,amount=1) {
-    if(!ready() || $('#player[open]'))return;
+    if(!ready() || $('#player[open],#casting-form[open]'))return;
     currentGroup=name;
     const out=stage(pan,fx), drift=vary();
     function ring(at,f,len,amp,end=f,attack=.002) {
@@ -1034,7 +1642,7 @@
     if(!ready())return;
     const box=b.getBoundingClientRect();
     const pan=panAt(box.x+box.width*.5);
-    if(['play','mute','unlock','lamp','close','turn'].includes(k)||/^t[1-5]$/.test(k))return;
+    if(['play','mute','unlock','lamp','close','turn'].includes(k)||/^t[0-6]$/.test(k))return;
     if(/^(add|sub)/.test(k)) hit('wheel',pan);
     else if(['book','draw','help'].includes(k))hit('paper',pan);
     else if(k==='lock')hit('box',pan);
@@ -1063,7 +1671,7 @@
   function tape(n,animate) {
     if(!ready())return;
     cancel('insert');cancel('load');
-    hit(animate?'insert':'load',[0,-.26,.24,-.27,.1,.29][n]);
+    hit(animate?'insert':'load',[0,-.26,.24,-.27,.1,.29,.12][n]??0);
   }
   // Los botones de serie y los de la sala comparten preferencia. La mezcla de
   // las películas permanece bajo el control del reproductor.
@@ -1075,7 +1683,15 @@
     const pan=panAt(box.x+box.width*.5);
     hit(b.matches('.ep-card')?'next':'click',pan);
   }
-  toggle?.addEventListener('click',()=>set(!enabled));
+  // El navegador decide si permite audio antes del primer gesto.
+  function unlock(e){
+    if(!enabled||ready()||e.target.closest?.('#sound-toggle,#hear-intro,[data-do=mute],#pv-sound'))return;
+    if(e.type==='keydown' && (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.key==='Escape'))return;
+    wake();
+  }
+  for(const name of ['pointerdown','pointerup','touchend','click','keydown'])document.addEventListener(name,unlock,{capture:true,passive:true});
+  toggle?.addEventListener('click',()=>set(!enabled || ctx?.state!=='running'));
+  $('#hear-intro').addEventListener('click',()=>set(true));
   document.addEventListener('click',pageAction,true);
   document.addEventListener('pointerover',e=>{
     if(e.pointerType!=='mouse'||!ready()||performance.now()-lastHover<145)return;
@@ -1107,19 +1723,17 @@
     document.addEventListener(name,e=>{if(e.target.id==='g-video')mix();},true);
   }
   const observer=new MutationObserver(mix);
-  for(const modal of document.querySelectorAll('#player')) observer.observe(modal,{attributes:true,attributeFilter:['open']});
+  observer.observe(document.body,{attributes:true,subtree:true,attributeFilter:['open']});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)silence();
-    else if(enabled) {
-      ctx?.resume().catch(()=>{});
-      roomTone();
-    }
+    else if(enabled) wake();
     mix();
   });
   window.foley={
     get enabled(){return enabled;},
-    set, enter, leave, lamp, move, tape, action, hit, startStroke, stroke, endStroke,
+    set, bus, home, enter, leave, lamp, move, tape, action, hit, startStroke, stroke, endStroke,
   };
+  wake();
 })();
 
 ;
