@@ -10,16 +10,12 @@
 <meta property="og:title" content="BLUEWHALE PROJECT — Una serie original">
 <meta property="og:description" content="No hagas ruido. Eso los altera.">
 <meta property="og:image" content="portada.jpg">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.svg?v=8b" type="image/svg+xml">
 <link rel="stylesheet" href="bluewhale.css">
 
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
-<symbol id="tail" viewBox="0 0 320 236">
- <path fill="currentColor" fill-rule="evenodd" d="M5 80C15 67 52 68 86 76C139 87 183 114 218 101C242 92 254 73 248 62C242 49 220 50 222 21C222 14 226 7 232 2C227 25 252 22 258 36C262 44 259 54 259 54C270 27 293 44 314 24C318 50 300 63 279 63C265 63 260 65 257 79C246 140 220 175 179 188L169 179C196 174 229 153 240 129C219 157 191 170 163 174L155 167C189 165 217 150 232 128C208 152 184 160 148 161C136 151 124 146 111 150C140 148 157 188 186 197C189 206 205 216 201 221C191 229 157 218 141 205C121 189 122 163 101 155C70 143 77 119 61 102C50 91 23 85 5 80ZM104 127A6.5 6.5 0 1 0 104 140A6.5 6.5 0 1 0 104 127ZM102 130A2.2 2.2 0 1 1 102 134.4A2.2 2.2 0 1 1 102 130Z"/>
- <path fill="currentColor" d="M4 86C25 92 48 94 58 105C73 125 64 145 100 161L106 167C71 159 56 138 51 109C52 144 72 163 110 172L113 178C70 169 44 147 36 102C38 148 65 177 116 183L119 189C62 182 29 146 22 99C23 151 57 187 122 194L126 199C60 195 16 153 11 94C9 145 44 199 128 203C83 211 37 179 20 154C9 136 0 109 4 86ZM49 181C58 188 68 193 80 197C61 199 73 226 60 222C48 218 45 196 49 181Z"/>
-</symbol>
 <symbol id="heart" viewBox="0 0 24 24"><path d="M20.5 5.3a5.6 5.6 0 0 0-8 .1L12 6l-.6-.6a5.6 5.6 0 0 0-8 7.9L12 21l8.5-7.8a5.6 5.6 0 0 0 0-7.9Z"/></symbol>
 <symbol id="ig" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.5" cy="6.7" r=".65" fill="currentColor"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path d="M5 4c0-1.6 1.4-2.2 2.5-1.5l13 8c1.2.7 1.2 2.3 0 3l-13 8C6.4 22.2 5 21.6 5 20Z" fill="currentColor" stroke="none"/></symbol>
@@ -51,15 +47,14 @@
  </div>
  <div class="drawer" id="drawer" hidden>
   <nav id="nav" aria-label="Principal" hidden>
-   <a href="#serie">Episodios</a><a href="#sala" class="launch-room">Sala de cintas</a><a href="#proceso">Cómo se hizo</a><a href="#pistas">El sonido del túnel</a><a href="#participa">Participa</a><a href="#casting">Casting</a><a href="#apoya">Apoya la serie</a><a href="#equipo">Equipo</a>
+   <a href="#serie">Episodios</a><a href="#sala" class="launch-room">Sala de cintas</a><a href="#proceso">Cómo se hizo</a><a href="#personajes">Personajes del 08</a><a href="#pistas">El sonido del túnel</a><a href="#participa">Participa</a><a href="#casting">Casting</a><a href="#apoya">Apoya la serie</a><a href="#equipo">Equipo</a>
   </nav>
   <div id="finder" hidden><label for="query">Buscar en el archivo</label><input id="query" type="search" autocomplete="off" placeholder="Episodio, pista, escena…" aria-controls="results"><div id="results"></div></div>
  </div>
- <button id="bar-play"><img src="media/puerta.webp" alt=""><b>Ver avance</b><span>EP. 05</span><svg class="ic" viewBox="0 0 24 24"><path d="M5 2 21 12 5 22Z"/></svg></button>
+ <button id="bar-play" aria-label="Ver avance del episodio 08"><img src="media/avance08.webp" alt=""><b>Ver avance</b><span>EP. 08</span><svg class="ic" viewBox="0 0 24 24"><path d="M5 2 21 12 5 22Z"/></svg></button>
 </header>
 <main>
 <section id="inicio" class="cinema" aria-label="Portada">
- <svg class="bw-logo" aria-hidden="true"><use href="#tail"/></svg>
  <div class="film-stills" aria-hidden="true"><img src="media/puerta.webp" class="exposed" alt="" fetchpriority="high"><video autoplay muted loop playsinline webkit-playsinline id="church" poster="media/puerta.webp" preload="auto" src="media/iglesia.mp4"></video></div>
  <div class="cinema-titles">
   
@@ -67,12 +62,12 @@
   <p class="subtitle">Una serie original</p>
  </div>
   <div class="do">
-   <button id="start" aria-label="Ver avance del episodio 05" title="Ver avance del episodio 05"><svg class="ic" viewBox="0 0 72 88"><path d="M6 4 68 44 6 84Z"/></svg><span>Ver avance del episodio 05</span></button>
+   <button id="start" aria-label="Ver avance del episodio 08" title="Ver avance del episodio 08"><svg class="ic" viewBox="0 0 72 88"><path d="M6 4 68 44 6 84Z"/></svg><span>Ver avance del episodio 08</span></button>
    <button id="hero-heart" aria-label="Apoya la serie" title="Apoya la serie"><svg class="ic" viewBox="0 0 100 90"><path d="M50 85 12 47C-15 17 20-12 44 10L50 17 56 10C80-12 115 17 88 47Z"/></svg></button>
   </div>
  <div class="cinema-index">
   <a href="#serie" class="cinema-down" aria-label="Explorar episodios"><svg class="ic" viewBox="0 0 48 78"><path d="M24 0v75M2 52l22 23 22-23"/></svg></a>
-  <div class="film-switch"><button type="button" id="hear-intro" hidden><svg class="ic"><use href="#sound"/></svg>Activar sonido</button><span id="counter" aria-live="polite">EP. 05 &nbsp; / &nbsp; 01:00</span><button id="still-toggle" aria-label="Pausar el fondo" title="Pausar el fondo"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div class="film-switch"><button type="button" id="hear-intro" hidden><svg class="ic"><use href="#sound"/></svg>Activar sonido</button><span id="counter" aria-live="polite">EP. 08 &nbsp; / &nbsp; AVANCE 00:04</span><button id="still-toggle" aria-label="Pausar el fondo" title="Pausar el fondo"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
  </div>
 </section>
 <section class="chapter" id="serie">
@@ -82,10 +77,10 @@
   </div>
   <p class="lead">Una cámara perdida, una orden religiosa y una puerta que se abre al otro lado. Cuando Dani queda atrapado, Fede y Lu tienen que encontrarlo. <em>La cámara sigue grabando.</em></p>
   <div id="archive" class="in-list">
-   <div id="archive-still"><button id="still-play"><img src="media/03.webp" loading="lazy" alt=""><b><svg class="ic"><use href="#play"/></svg></b></button><div id="still-meta"></div></div>
+   <div id="archive-still"><button id="still-play"><img src="media/avance08.webp" loading="lazy" alt=""><b><svg class="ic"><use href="#play"/></svg></b></button><div id="still-meta"></div></div>
    <div id="episodes" class="list"></div>
   </div>
-  <div class="series-note"><p id="link-status">Avances de 4 segundos. Los episodios del 03 al 07 también están disponibles completos.</p><a class="text-btn" href="https://www.instagram.com/bluewhale.project_/" target="_blank" rel="noopener noreferrer"><svg class="ic"><use href="#ig"/></svg>@bluewhale.project_ <svg class="ic"><use href="#outside"/></svg></a></div>
+  <div class="series-note"><p id="link-status">Avances de 4 segundos del 03 al 08. Los episodios del 03 al 07 también están disponibles completos.</p><a class="text-btn" href="https://www.instagram.com/bluewhale.project_/" target="_blank" rel="noopener noreferrer"><svg class="ic"><use href="#ig"/></svg>@bluewhale.project_ <svg class="ic"><use href="#outside"/></svg></a></div>
  </div>
 </section>
 <section id="juego" class="game-banner">
@@ -98,16 +93,80 @@
 </section>
 <section id="proceso" class="chapter">
  <div class="wrap">
+  <!-- PERSONAJES -->
+<div id="personajes">
+ <div class="pc-chapter">
   <h2><span class="num">02</span>Cómo se hizo</h2>
+  <a class="text-btn" href="#rodaje">Antes y después <svg class="ic"><use href="#down"/></svg></a>
+ </div>
+ <section aria-labelledby="pc-title">
+ <div class="pc-header">
+  <div>
+   <div class="kicker">Episodio 08 &nbsp; / &nbsp; Diseño de personajes</div>
+   <h3 id="pc-title">Cómo elegimos a los personajes</h3>
+  </div>
+  <button type="button" class="text-btn" id="pc-teaser"><svg class="ic"><use href="#play"/></svg>Ver avance del 08</button>
+ </div>
+ <div id="pc-tabs" role="group" aria-label="Elige un personaje">
+  <button type="button" data-role="sacerdote" aria-controls="pc-pages" aria-pressed="true"><i>01</i><span>El sacerdote</span></button>
+  <button type="button" data-role="velo" aria-controls="pc-pages" aria-pressed="false"><i>02</i><span>La mujer del velo</span></button>
+  <button type="button" data-role="blanco" aria-controls="pc-pages" aria-pressed="false"><i>03</i><span>Los de blanco</span></button>
+ </div>
+ <div id="pc-pages">
+  <button type="button" id="pc-board" aria-label="Ampliar la ficha del sacerdote" aria-haspopup="dialog">
+   <img id="pc-plate" width="1448" height="1086" src="media/ocho-sacerdote.webp" alt="Cuatro vistas del sacerdote sobre gris y detalles del rostro, el alzacuellos y la cruz." loading="lazy" decoding="async">
+   <span><svg class="ic" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M10 7v6M7 10h6"/></svg></span>
+  </button>
+  <div class="pc-mine">
+   <div id="pc-cinema">
+    <video id="pc-film" preload="none" playsinline webkit-playsinline controls hidden></video>
+    <button id="pc-screen" type="button">
+     <img src="media/ocho-sacerdote-plano.webp" width="1280" height="720" alt="" loading="lazy">
+     <span><svg class="ic"><use href="#play"/></svg><b>Ver toma</b></span>
+     <i>6 s</i>
+    </button>
+   </div>
+   <div id="pc-stage" role="group" aria-label="Compara las dos interpretaciones del sacerdote">
+    <button type="button" id="pc-take" title="Cambiar de toma">Toma 1 / 2 <svg class="ic"><use href="#arr"/></svg></button>
+    <button type="button" id="pc-before" aria-pressed="false">Ensayo</button>
+    <button type="button" id="pc-after" aria-pressed="true">En la mina</button>
+   </div>
+   <div class="pc-notes" aria-live="polite" aria-atomic="true">
+     <h4 id="pc-heading">De las manos al libro</h4>
+     <p id="pc-note">En el ensayo junta las manos. En la mina sostiene un libro justo a esa altura. La estola blanca enmarca la cruz y conduce la mirada hasta las páginas.</p>
+   </div>
+  </div>
+ </div>
+ <div class="pc-credits">
+    <span>Ficha de vestuario recreada a partir de las referencias del equipo.</span>
+    <button type="button" class="text-btn" id="pc-ritual">Del boceto al ritual <svg class="ic"><use href="#down"/></svg></button>
+ </div>
+ <dialog id="pc-detail" aria-labelledby="pc-caption">
+  <div class="pc-toolbar">
+    <strong id="pc-caption"></strong>
+    <button id="pc-look" type="button">El rostro</button>
+    <button id="pc-texture" type="button">La cruz</button>
+    <button id="pc-zoom" type="button" aria-pressed="false">Ampliar</button>
+    <button type="button" data-close aria-label="Cerrar la ficha" autofocus><svg class="ic"><use href="#cross"/></svg></button>
+  </div>
+  <div id="pc-scroll" tabindex="0" role="region" aria-label="Ficha de vestuario. Al ampliar, desplázate para ver los detalles."><img id="pc-large" alt=""></div>
+  <div class="pc-toolbar pc-wheel">
+    <button type="button" id="pc-prev" aria-label="Personaje anterior"><svg class="ic"><use href="#arr"/></svg></button>
+    <span id="pc-counter" aria-live="polite"></span>
+    <button type="button" id="pc-next" aria-label="Personaje siguiente"><svg class="ic"><use href="#arr"/></svg></button>
+  </div>
+ </dialog>
+ </section>
+</div>
   <!-- RODAJE -->
 <div class="rodaje" id="rodaje">
  <div class="reel-title">
   <div>
-   <div class="kicker" id="fx-kicker">Antes y después &nbsp; / &nbsp; Efectos visuales</div>
-   <h3 id="fx-name">La iglesia al otro lado.</h3>
+   <div class="kicker" id="fx-kicker">Episodio 08 &nbsp; / &nbsp; Antes y después</div>
+   <h3 id="fx-name">De la pared a la mina.</h3>
   </div>
   <div class="side-copy">
-   <p id="fx-text">Fíjate en lo que se ve por la puerta de la cocina.</p>
+   <p id="fx-text">Sigue la mano cuando busca apoyo.</p>
    <button id="fx-episode" class="text-btn"></button>
   </div>
  </div>
@@ -192,7 +251,7 @@
      <p>[Suenan tambores.] «Cuando paren los tambores, lo van a matar». «¿Cómo sabés eso?» «Porque así se abre la puerta».</p>
      <small class="preview">Diálogo de guion pendiente de cotejar con el corte final.</small>
     </div>
-    <button class="text-btn" id="listen8"><svg class="ic"><use href="#play"/></svg><span>Buscar el 08 en Instagram</span></button>
+    <button class="text-btn" id="listen8"><svg class="ic"><use href="#play"/></svg><span>Ver el avance del 08</span></button>
    </article>
   </div>
   <button class="btn preview" id="idea">Dejar una teoría <svg class="ic"><use href="#arr"/></svg></button>

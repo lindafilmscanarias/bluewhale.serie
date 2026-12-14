@@ -22,10 +22,18 @@
       if(!term||normalize(name+' '+extra).includes(term))action(result,name,cb,hint);
     };
     if(term){
-      window.episodes.forEach((v,i)=>add('EP. '+pad(i+1)+' · '+v.title,()=>view(i+1),window.hasSource(i+1)?'Avance':'Instagram',v.desc));
+      window.episodes.forEach((v,i)=>{
+        const n=i+1, num=pad(n);
+        const title=v.title==='Episodio '+num?v.title:'EP. '+num+' · '+v.title;
+        const extra='EP. '+num+' ep '+num+' episodio '+n+' capítulo '+n+' capítulo '+num+' '+v.desc+(n===8?' avance 08 ritual sacerdote velo tambores':'');
+        add(title,()=>view(n),window.hasSource(n)?'Avance':'Instagram',extra);
+      });
     }
-    nav.querySelectorAll('a').forEach(a=>add(a.textContent,()=>a.click(),'↗'));
+    nav.querySelectorAll('a').forEach(a=>add(a.textContent,()=>a.click(),'↗',a.hash==='#personajes'?'cómo se hicieron los personajes vestuario diseños referencias pruebas de cámara':''));
     if(!term)return;
+    document.querySelectorAll('#pc-tabs [data-role]').forEach((b,i)=>add(b.querySelector('span').textContent,()=>{
+      b.click();window.goToSection('personajes');
+    },'Diseño · 08',['cruz alzacuellos sacerdote','mujer del velo encaje','los de blanco gasa'][i]));
     add('Participa en la serie',()=>window.openCasting(),'Casting','casting enviar fotos vídeos perfil rodaje reparto actuar papel');
     add('Sala de cintas',()=>window.openRoom(),'Entrar','casete cintas teléfono fotos sobre lupa pizarra mesa habitación vela pista lámpara');
     Array.from(document.querySelectorAll('#fx-scroll button')).forEach(b=>add(b.innerText,()=>{window.goToSection('rodaje');b.click()},'Antes y después','efectos visuales rodaje'));
@@ -73,18 +81,22 @@
  const icon = key => '<svg class="ic" aria-hidden="true"><use href="#'+key+'"/></svg>';
  if(!window.previewMode) document.body.classList.add('public');
  const menu=active=>window.blueBar.show(active?'nav':'');
- const anchors = $$('#nav a').map(a=>[a,document.getElementById(a.hash==='#sala'?'juego':a.hash.slice(1))]);
+ const anchors = $$('#nav a').map(a=>[a,document.getElementById(a.hash==='#sala'?'juego':a.hash.slice(1))]).filter(([,sec])=>sec);
  function activeSection(){
+   let active;
    for(const [a,sec] of anchors){
      const box = sec.getBoundingClientRect();
-     if(box.top<innerHeight*.32 && box.bottom>innerHeight*.32 || sec.id==='equipo'&&scrollY+innerHeight>=document.body.scrollHeight-2) a.setAttribute('aria-current','location');
+     if(box.top<innerHeight*.32 && box.bottom>innerHeight*.32 || sec.id==='equipo'&&scrollY+innerHeight>=document.body.scrollHeight-2) active=a;
+   }
+   for(const [a] of anchors){
+     if(a===active) a.setAttribute('aria-current','location');
      else a.removeAttribute('aria-current');
    }
  }
  addEventListener('scroll',activeSection,{passive:true}); activeSection();
  const media = name=>window.assets?.['media/'+name+'.webp']||'media/'+name+'.webp';
- const mainArt=['','','03','04','05','orden','mirada',''];
- let still=3;
+ const mainArt=['','','03','04','05','orden','mirada','avance08'];
+ let still=window.featuredEpisode;
  const film=$('#church'),toggleFilm=$('#still-toggle');
  let moving=!matchMedia('(prefers-reduced-motion: reduce)').matches;
  film.autoplay=moving;
@@ -135,7 +147,7 @@
  $$('.ep-card').forEach((el,i)=>{
    el.onpointerenter=el.onfocus=()=>displayEp(i+1);
  });
- displayEp(3);
+ displayEp(still);
  $('#still-play').onclick=()=>$('.ep-card[data-ep="'+still+'"]').click();
  $('.cinema').classList.add('church-open');
  updateFilm();
@@ -147,7 +159,7 @@
     el.setAttribute('aria-label',pad(i+1)+' · '+window.episodes[i].title+(has?' · Ver avance de 4 segundos':' · Consultar perfil de Instagram'));
  });
  if(!complete){
-    $('#link-status').textContent='Avances de 4 segundos del 03 al 07. Busca los capítulos completos en Instagram.';
+    $('#link-status').textContent='Avances de 4 segundos del 03 al 08. Sigue la serie en Instagram.';
     $('#watch-cut').lastChild.textContent='Ver el avance del 05';
  }
  $('#listen7 span').textContent='Escuchar la advertencia';
@@ -204,7 +216,7 @@
     sec=Number.isFinite(+sec)?Math.max(0,+sec):0;
     if(!player.open){close();player.showModal()}
     const url=new URL(location.href);url.hash='';url.searchParams.set('ep',ep);url.searchParams.set('t',Math.floor(sec));
-    if(options.full)url.searchParams.set('full','1');else url.searchParams.set('full','0');
+    if(options.full&&window.seriesSources[ep].full)url.searchParams.set('full','1');else url.searchParams.set('full','0');
     showURL(url);
     window.playerOpen(ep,sec,{sound:window.foley?.enabled ?? true,...options});
     player.scrollTop=0;
@@ -229,7 +241,7 @@
    }
  }
  addEventListener('popstate',route);
- $('#start').onclick=()=>window.watch(5,0,{play:true});
+ $('#start').onclick=()=>window.watch(window.featuredEpisode,0,{play:true});
  $$('.ep-card').forEach(el=>el.onclick=()=>window.watch(+el.dataset.ep,0,{play:true}));
  $('#return5').onclick=()=>window.watch(5,0,{play:true});
  $('#vote').onclick=()=>window.openVote();
@@ -248,9 +260,9 @@
      }
    };
  }
- addEventListener('episode8ended',()=>{if(!revealed)$('#reveal8').click()});
  $('#listen7').onclick=()=>window.watch(7,0,{play:true,sound:true});
- $('#listen8').onclick=()=>window.open(window.seriesSources[8].ig,'_blank','noopener,noreferrer');
+ $('#listen8 span').textContent='Ver el avance del 08';
+ $('#listen8').onclick=()=>window.watch(8,0,{play:true});
  $('#idea').onclick=()=>window.theory(revealed?8:7,revealed?0:19);
  route();
 })();
@@ -258,7 +270,7 @@
 ;
 
 /* pares.js */
-window.pares=[["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96], ["suelo", 848, 480, 24.0, 84], ["llamada", 848, 480, 24.0, 86], ["cielo", 480, 360, 12.0, 46], ["mano", 480, 360, 12.0, 41], ["aparicion", 848, 480, 24.0, 105]];
+window.pares=[["mina",1280,720,24,96],["ritual",1280,720,24,84],["silencio",1280,720,24,96],["escucha",1280,720,24,96],["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96], ["suelo", 848, 480, 24.0, 84], ["llamada", 848, 480, 24.0, 86], ["cielo", 480, 360, 12.0, 46], ["mano", 480, 360, 12.0, 41], ["aparicion", 848, 480, 24.0, 105]];
 
 ;
 
@@ -266,6 +278,10 @@ window.pares=[["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96],
 (() => {
  'use strict';
  const items={
+    mina:['La mina','De la pared a la mina.','Sigue la mano cuando busca apoyo. En el rodaje toca una pared. En la mina, los dedos se apoyan en una caja de madera.',8,0,'Rodaje','En la mina','Arrastra la línea para ver qué cambia alrededor de la mano.','Episodio 08   /   Antes y después'],
+    ritual:['El ritual','Cuando empiezan a correr.','En la animación previa, unas siluetas blancas marcan la carrera por las vías. En la prueba de escena, busca el farol entre las figuras que se acercan.',8,0,'Animación previa','Prueba de escena','Compara la composición y el movimiento del grupo en las dos versiones.','Episodio 08   /   Del boceto al ritual'],
+    silencio:['Silencio','El dedo en los labios.','Cuando baja el dedo, mira detrás de él. El marco de la puerta deja paso a una caja de madera y a los raíles de la mina.',8,0,'Rodaje','En la mina','Mueve la línea por encima de la mano mientras se acerca a la cámara.','Episodio 08   /   Antes y después'],
+    escucha:['La escucha','¿Has oído eso?','Acerca un dedo al oído y gira la cabeza. A través del mismo hueco donde se abría la puerta de la cocina ahora vemos las vías.',8,0,'Rodaje','En la mina','Arrastra la línea para seguir la mirada de un plano al otro.','Episodio 08   /   Antes y después'],
     cocina:['La puerta','La iglesia al otro lado.','Fíjate en la puerta de la cocina. Durante el rodaje se veía el cristal. En el episodio, la misma puerta se abre a un campo con una iglesia.',5,57],
     despertar:['El despertar','Del patio al campo.','El actor se tumba sobre las baldosas del patio. Los efectos sustituyen el suelo por hierba y cambian el color de la sudadera.',7,3],
     suelo:['El velo','Bajo la tela.','Sigue los dedos al levantar la tela. Las tablas del salón desaparecen y bajo su cabeza aparece la hierba.',6,20],
@@ -393,7 +409,7 @@ window.pares=[["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96],
    });
  }
  function check(){
-   active=visible&&!document.hidden&&!document.querySelector('dialog[open]');
+   active=(visible||document.fullscreenElement===section||section.classList.contains('expanded'))&&!document.hidden&&!document.querySelector('dialog[open]');
    if(!active){
      stopFrames();
      v.pause();
@@ -423,8 +439,8 @@ window.pares=[["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96],
    get('kicker').textContent=kicker;
    get('how').textContent=guide;
    leftLabel.textContent=left;rightLabel.textContent=right;
-   modes[0].textContent=key==='aparicion'?'Solo A':'Solo rodaje';
-   modes[2].textContent=key==='aparicion'?'Solo B':'Solo resultado';
+   modes[0].textContent=key==='ritual'?'Solo boceto':key==='aparicion'?'Solo A':'Solo rodaje';
+   modes[2].textContent=key==='ritual'?'Solo prueba':key==='aparicion'?'Solo B':'Solo resultado';
    screen.setAttribute('aria-label',data[0]+' · '+left+' a la izquierda y '+right+' a la derecha');
    ready=false;
    rendered=previous=-1;
@@ -497,6 +513,11 @@ window.pares=[["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96],
    // En iPhone, la vista ampliada conserva nuestros controles de comparación.
    // Al salir se recupera el punto de lectura aun si cambia la orientación.
    if(expanded)full.focus({preventScroll:true});
+   requestAnimationFrame(()=>{
+     const box=get('lens').getBoundingClientRect();
+     visible=box.bottom>0&&box.top<innerHeight;
+     check();
+   });
  }
  function closeFull(){
    if(!section.classList.contains('expanded'))return;
@@ -532,7 +553,210 @@ window.pares=[["cocina", 768, 576, 12.0, 48], ["despertar", 848, 480, 24.0, 96],
     episodeLink(data[3],data[4]);
  });
  pick(0);
- new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;check()},{threshold:.03}).observe(get('lens'));
+ new IntersectionObserver(entries=>{visible=entries.at(-1).isIntersecting;check()},{threshold:.03}).observe(get('lens'));
  new MutationObserver(check).observe(document.body,{attributes:true,attributeFilter:['open'],subtree:true});
  document.addEventListener('visibilitychange',check);
+})();
+
+;
+
+/* personajes.js */
+(() => {
+ 'use strict';
+ const id=s=>document.getElementById('pc-'+s);
+ const files=[
+   {
+     description:'Cuatro vistas del sacerdote sobre gris y detalles del rostro, el alzacuellos y la cruz.',
+     focus:['El rostro','La cruz'], points:[.17,.83]
+   },
+   {
+     title:'¿Cuánto deja ver el velo?',
+     copy:'En la ficha, el encaje deja entrever los ojos. En la penumbra de la mina, el rostro casi desaparece. La mano que asoma por la manga negra se lleva toda la atención.',
+     description:'La mujer del velo en cuatro posiciones. Primeros planos del encaje negro sobre los ojos y del cuello del vestido.',
+     length:'4 s', action:'La mujer del velo extiende una mano hacia el joven. Se oye un golpe y él empieza a elevarse.',
+     focus:['El velo','El encaje'], points:[.5,.83]
+   },
+   {
+     title:'Un rostro que se repite',
+     copy:'La gasa borra los rasgos, pero de perfil aún se distinguen la nariz y la costura. Al repetir esa silueta a ambos lados del sacerdote, lo primero que vemos es un solo grupo.',
+     description:'Camisa y pantalón blancos sobre fondo gris. Vistas de frente, tres cuartos, perfil y espalda. Tres detalles de las caras cubiertas de gasa.',
+     length:'4 s', action:'Las figuras de blanco pasan detrás del sacerdote. «Y que se levante lo que duerme en el abismo».',
+     focus:['La gasa','La costura'], points:[.17,.83]
+   }
+ ];
+ const tabs=[...id('tabs').children], film=id('film'), screen=id('screen'), board=id('board'), plate=id('plate');
+ const detail=id('detail'), large=id('large'), scroll=id('scroll'), zoom=id('zoom');
+ const takes=[
+   { rehearsal:'voz', scene:'sacerdote', length:'6 s', title:'De las manos al libro',
+     words:'No temas a lo que habita en la oscuridad.',
+     note:'En el ensayo junta las manos. En la mina sostiene un libro justo a esa altura. La estola blanca enmarca la cruz y conduce la mirada hasta las páginas.' },
+   { rehearsal:'salmo', scene:'blanco', length:'4 s', title:'La misma voz, otro gesto',
+     words:'Y que se levante lo que duerme en el abismo.',
+     note:'En el ensayo levanta las manos a la altura de los hombros. En la mina baja la mirada al libro y los de blanco se mueven a su alrededor.' }
+ ];
+ let take=0,before=false;
+ let current=-1, enlarged=false, request=0;
+ const role=()=>tabs[current].dataset.role;
+ const src=(suffix,key=role())=>{
+   const path='media/ocho-'+key+suffix;
+   return window.assets?.[path]||path;
+ };
+ function track(){
+   const data=takes[take];
+   const raw=current===0&&before;
+   const source=current===0?(raw?data.rehearsal:data.scene):role();
+   return { source, still:src(raw?'.webp':'-plano.webp',source), time:current===0?data.length:files[current].length };
+ }
+ function pause(){
+   if(!film.paused)film.pause();
+ }
+ function setup(){
+   request++;
+   pause();
+   film.onerror=null;
+   film.onloadedmetadata=null;
+   if(film.hasAttribute('src')){
+     film.removeAttribute('src');
+     film.load();
+   }
+   film.hidden=true;
+   const page=files[current],name=tabs[current].querySelector('span').textContent;
+   const data=takes[take], clip=track(), priest=current===0;
+   const label=priest?'Toma '+(take+1)+' · '+(before?'Ensayo':'En la mina'):name;
+   film.setAttribute('aria-label',priest?label+' · «'+data.words+'»':page.action);
+   screen.hidden=false;
+   screen.querySelector('b').textContent=priest&&before?'Ver ensayo':'Ver toma';
+   screen.querySelector('i').textContent=clip.time;
+   screen.querySelector('img').src=clip.still;
+   screen.setAttribute('aria-label','Reproducir · '+label+' · '+clip.time);
+   id('stage').hidden=!priest;
+   id('before').setAttribute('aria-pressed',String(before));
+   id('after').setAttribute('aria-pressed',String(!before));
+   id('take').firstChild.nodeValue='Toma '+(take+1)+' / 2 ';
+   id('take').setAttribute('aria-label','Toma '+(take+1)+' de 2. Cambiar a la toma '+(take===0?2:1));
+   id('heading').textContent=priest?data.title:page.title;
+   id('note').textContent=priest?data.note:page.copy;
+ }
+ function pick(n){
+   if(current===n)return;
+   current=n;
+   if(n===0){take=0;before=false}
+   const page=files[n];
+   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)));
+   setup();
+   plate.src=src('.webp');
+   plate.alt=page.description;
+   board.setAttribute('aria-label','Ampliar ficha de vestuario · '+tabs[n].querySelector('span').textContent);
+   if(detail.open)inspect();
+ }
+ function play(offset=0,start=true,focus=true,muted=window.foley?.enabled===false){
+   const token=++request;
+   const clip=track();
+   film.muted=muted;
+   film.poster=clip.still;
+   film.hidden=false;
+   screen.hidden=true;
+   if(focus)film.focus({preventScroll:true});
+   const failed=()=>{
+     if(token!==request)return;
+     film.hidden=true;
+     screen.hidden=false;
+     screen.querySelector('b').textContent='Reintentar';
+     screen.setAttribute('aria-label','Reintentar la reproducción');
+     if(focus)screen.focus({preventScroll:true});
+   };
+   film.onerror=()=>{if(film.error)failed()};
+   film.onloadedmetadata=()=>{
+     if(token===request&&offset>0)film.currentTime=Math.min(offset,film.duration-1/24);
+   };
+   film.src=src('.mp4',clip.source);
+   // Una pista en memoria permite activar los diálogos en el control nativo.
+   if(window.VTTCue&&film.addTextTrack){
+     const track=film.textTracks[0]||film.addTextTrack('captions','Español','es');
+     const prior=track.mode;
+     track.mode='hidden';
+     for(const cue of Array.from(track.cues||[]))track.removeCue(cue);
+     const cues=current===1
+       ?[[0,1.8,'[Música de fondo]'],[1.9,3.98,'[Golpe y sonido de agua]']]
+       :current===0&&take===0
+         ?[[1.04,3.24,'No temas a lo que habita'],[3.24,5.36,'en la oscuridad.']]
+         :[[0,1.95,'Y que se levante'],[1.95,3.92,'lo que duerme en el abismo.']];
+     for(const cue of cues)track.addCue(new VTTCue(...cue));
+     track.mode=prior;
+   }
+   if(!start){film.load();return}
+   film.play()?.catch(e=>{
+     if(e.name!=='AbortError'&&e.name!=='NotAllowedError')failed();
+   });
+ }
+ function change(raw,switchTake=false){
+   if(raw===before&&!switchTake)return;
+   const playing=!film.hidden&&!film.paused,muted=film.muted;
+   const time=film.currentTime,loaded=!film.hidden&&!film.ended;
+   if(switchTake)take=1-take;
+   before=raw;
+   setup();
+   if(loaded&&(!switchTake||playing))play(switchTake?0:time,playing,false,muted);
+ }
+ id('take').onclick=()=>change(before,true);
+ id('before').onclick=()=>change(true);
+ id('after').onclick=()=>change(false);
+ function focusPoint(on,x=.5,y=.52){
+   enlarged=on;
+   scroll.classList.toggle('detail-on',on);
+   zoom.setAttribute('aria-pressed',String(on));
+   zoom.textContent=on?'Vista completa':'Ampliar';
+   if(!on){scroll.scrollTo(0,0);return}
+   scroll.scrollTo(large.clientWidth*x-scroll.clientWidth/2,large.clientHeight*y-scroll.clientHeight/2);
+ }
+ function inspect(){
+   const data=files[current];
+   large.src=plate.src;
+   large.alt=plate.alt;
+   id('caption').textContent=tabs[current].querySelector('span').textContent;
+   id('counter').textContent='0'+(current+1)+' / 03';
+   id('look').textContent=data.focus[0];
+   id('texture').textContent=data.focus[1];
+   focusPoint(false);
+ }
+ function step(delta){pick((current+delta+tabs.length)%tabs.length)}
+ tabs.forEach((b,i)=>{
+   b.onclick=()=>pick(i);
+   b.onkeydown=e=>{
+     if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+     e.preventDefault();
+     pick((i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length);
+     tabs[current].focus({preventScroll:true});
+   };
+ });
+ board.onclick=()=>{
+   pause();detail.showModal();inspect();
+ };
+ screen.onclick=()=>play();
+ id('prev').onclick=()=>step(-1);
+ id('next').onclick=()=>step(1);
+ id('look').onclick=()=>focusPoint(true,files[current].points[0],.82);
+ id('texture').onclick=()=>focusPoint(true,files[current].points[1],.82);
+ zoom.onclick=()=>focusPoint(!enlarged);
+ large.onclick=e=>{
+   const box=large.getBoundingClientRect();
+   focusPoint(!enlarged,(e.clientX-box.x)/box.width,(e.clientY-box.y)/box.height);
+ };
+ detail.onkeydown=e=>{
+   if(enlarged&&e.target===scroll)return;
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+     e.preventDefault();
+     step(e.key==='ArrowLeft'?-1:1);
+   }
+ };
+ id('ritual').onclick=()=>{pause();window.showFX('ritual')};
+ id('teaser').onclick=()=>{pause();window.watch(8,0,{play:true})};
+ window.addEventListener('foleychange',()=>{film.muted=!window.foley.enabled});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+ new MutationObserver(()=>{if(document.querySelector('dialog[open]'))pause()})
+    .observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
+ new IntersectionObserver(entries=>{
+   if(!entries.at(-1).isIntersecting&&!document.fullscreenElement&&!film.webkitDisplayingFullscreen)pause();
+ }).observe(id('cinema'));
+ pick(0);
 })();

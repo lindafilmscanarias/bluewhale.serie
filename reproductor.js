@@ -100,9 +100,10 @@
         <div class="pv-watch">
           ${spec.full?`<button id="pv-full" type="button">${icon('play')}${full?'Ver avance · 4 s':'Ver episodio completo'}</button>`:''}
           ${ig}
-          ${direct?'':'<p>Busca el episodio '+code+' en <b>@bluewhale.project_</b></p>'}
+          ${direct?'':ep===8?'<p>Sigue el proyecto en <b>@bluewhale.project_</b></p>':'<p>Busca el episodio '+code+' en <b>@bluewhale.project_</b></p>'}
         </div>
         <div class="pv-actions">
+          ${ep===8?'<button id="pv-characters" type="button">'+icon('clap')+'Cómo elegimos a los personajes'+icon('arr')+'</button>':''}
           ${has?'<button id="pv-room" type="button">'+icon('tape')+'Entrar en la sala'+icon('arr')+'</button>':''}
           ${window.previewMode && window.theory?'<button id="pv-theory" type="button">'+icon('theory')+'Dejar una teoría'+icon('arr')+'</button>':''}
           ${has && !full?'<button id="pv-share" type="button">'+icon('share')+'Compartir avance'+icon('arr')+'</button>':''}
@@ -159,6 +160,7 @@
       next.onclick = () => window.watch(advance,0,{play:true, sound:soundWanted});
     }
     if (by('theory')) by('theory').onclick = () => window.theory(ep, Math.floor(absolute()));
+    if (by('characters')) by('characters').onclick = () => window.goToSection('personajes');
     if (by('full')) by('full').onclick = () => window.watch(ep,0,{full:!full,play:true, sound:soundWanted});
     if (!has) { external.focus({preventScroll:true}); return; }
     by('room').onclick = () => window.openRoom();
@@ -611,9 +613,7 @@
       el('small', story.reviewed ? 'Aprobada en la prueba · Privada' : 'Pendiente de revisión local');
       action('EP. ' + two(story.ep) + ' · ' + clock(story.sec) + ' ↗', () => {
         window.closeDialogs();
-        if(window.seriesSources[story.ep].full) window.watch(story.ep,story.sec,{full:true,play:true});
-        
-        else window.watch(story.ep);
+        window.watch(story.ep,story.sec,{full:!!window.seriesSources[story.ep].full,play:true});
       });
       el('strong', story.alias);
       const body = story.reveal || story.ep === 8 ? el('details', '') : row;
@@ -639,12 +639,14 @@
     if (visible) renderList();
   }
   function setValues(ep, sec) {
-    const fallback = window.getProgress?.() || {ep:1, sec:0};
+    const fallback = window.getProgress?.() || {ep:window.featuredEpisode, sec:0};
     const chapter = ep || fallback.ep;
     const pos = sec ?? (ep ? 0 : fallback.sec);
     episode.replaceChildren();
     window.episodes.forEach((item, index) => {
-      episode.add(new Option(index < 6 ? two(index+1) + ' · ' + item.title : item.title, index+1));
+      const code=two(index+1);
+      const label=item.title==='Episodio '+code ? item.title : code+' · '+item.title;
+      episode.add(new Option(label+(item.previewDuration?' · Avance de '+item.previewDuration+' s':''),index+1));
     });
     episode.value = chapter;
     time.value = clock(Math.max(0, Math.floor(pos)));
@@ -677,8 +679,9 @@
     const [min, s] = time.value.split(':').map(Number);
     const sec = min * 60 + s;
     const item = window.episodes[ep - 1];
-    if (item.end && sec >= item.end - item.start) {
-      time.setCustomValidity('Elige un punto entre 00:00 y ' + clock(item.end - item.start - 1) + '.');
+    const duration = item.previewDuration || (item.end && item.end-item.start);
+    if (duration && sec >= duration) {
+      time.setCustomValidity('Elige un punto entre 00:00 y ' + clock(Math.ceil(duration) - 1) + '.');
       time.reportValidity();
       return;
     }
