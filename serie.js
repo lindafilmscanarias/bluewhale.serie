@@ -64,6 +64,6 @@ window.episodes = [
   { title:'El otro lado', desc:'Uno cruza. ¿Cómo se vuelve?', start:0, end:63.1, fps:30, aspect:4/3 },
   { title:'Atrapados', desc:'Dani intenta explicar dónde está. La llamada se corta.', start:0, end:70.7083, fps:24, aspect:4/3 },
   { title:'Los de blanco', desc:'Mira quiénes aparecen cuando Dani sale de la iglesia.', start:0, end:48.625, fps:24, aspect:4/3 },
-  { title:'Episodio 07', desc:'Se despierta en el campo. Frente a la puerta, pide silencio.', start:0, end:50.733, fps:30, aspect:16/9 },
-  { title:'Episodio 08', desc:'Dos figuras avanzan por las vías. Alguien pide silencio. Al fondo aparece un farol.', start:0, end:null, previewDuration:4 }
+  { title:'El secuestro', desc:'Se despierta en el campo. Frente a la puerta, pide silencio.', start:0, end:50.733, fps:30, aspect:16/9 },
+  { title:'El sacrificio', desc:'Dos figuras avanzan por las vías. Alguien pide silencio. Al fondo aparece un farol.', start:0, end:null, previewDuration:4 }
 ];
