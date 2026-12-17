@@ -62,6 +62,70 @@
 @media(max-width:380px){.mx-barra strong{font-size:14px}#mx-ajustar{display:none}#mx-escala{min-width:52px}}
 @media(max-height:510px){.mx-barra{padding-block:0}#mx-ayuda{padding:5px;font-size:11px}}
 </style>
+<style id="bw-estilo">
+#bw-salto{background:#e4211b;color:#090909;font:650 clamp(15px,1.35vw,22px)/1.2 Inter,Arial,sans-serif;letter-spacing:-.04em;padding:19px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#bw-salto span:first-child{font-size:.77em;letter-spacing:.1em}
+#bw-salto span:last-child{display:flex;align-items:center;gap:12px}
+#bw-salto svg{width:24px;height:24px;flex-shrink:0;transition:transform .22s}
+#bw-salto:hover svg{transform:translate(3px,3px)}
+#apoya{background:#0b0b0c;color:#fafaf8;padding:max(160px,10vw) 0 clamp(56px,8vw,130px);border:0;--cine-rojo:#ff4038;--cine-gris:#c1c1c1;font-family:Inter,Arial,sans-serif;text-align:left}
+#apoya [hidden]{display:none!important}
+#apoya .bw-cine-grid{margin:auto;display:grid;grid-template-columns:52% 48%;max-width:2020px}
+#apoya .bw-escena{display:flex;flex-direction:column;justify-content:space-between;align-items:start;padding:clamp(28px,3.8vw,76px) 0 25px 4.5vw;background:linear-gradient(180deg,#000a,transparent 42%,#0001 68%,#0009),url(media/avance08.webp) 43% center/cover}
+#apoya #cine-titulo{display:flex;align-items:start;gap:.22em;padding:0;margin:0;border:0;text-transform:none;font:600 clamp(56px,7vw,138px)/.97 Inter,Arial,sans-serif;letter-spacing:-.073em;color:#fff}
+#cine-titulo span{font:600 clamp(13px,1.22vw,19px)/1.2 Inter,sans-serif;letter-spacing:-.02em;color:var(--cine-rojo);margin-top:.34em}
+#apoya .bw-escena small,#apoya .bw-lugar{font:600 12px/1.35 Inter,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+#apoya .bw-escena small{color:#e1e1dc;font-size:10px}
+#apoya .bw-lugar{color:var(--cine-rojo);display:flex;align-items:center;gap:11px}
+#apoya .bw-lugar:before{content:"";width:22px;height:2px;background:currentColor}
+#apoya .bw-cine-info{margin:auto;width:min(76%,540px);padding:10px 0}
+#apoya h3{margin:21px 0 24px;color:inherit;font:600 clamp(45px,5.1vw,94px)/.92 Inter,Arial,sans-serif;letter-spacing:-.07em;text-transform:none}
+#apoya .bw-lead,#apoya .bw-gratis{font:400 clamp(18px,1.55vw,25px)/1.32 Inter,Arial,sans-serif;letter-spacing:-.034em;text-wrap:pretty;margin:0}
+#apoya .bw-lead strong{font-weight:600;color:#fff}
+#apoya .bw-gratis{font-size:clamp(15px,1.16vw,18px);color:var(--cine-gris);margin:13px 0 22px;letter-spacing:-.018em}
+#apoya #bw-lista{display:block;color:inherit;position:relative;padding:0;margin:0;border:0}
+#apoya .bw-label{display:block;color:white;font:600 14px/1.4 Inter,Arial,sans-serif;margin:0}
+#apoya #bw-email{display:block;width:100%;height:auto;color:#fff;background:none;border:0;border-bottom:1px solid #838383;border-radius:0;font:400 clamp(19px,1.8vw,28px)/1.3 Inter,Arial,sans-serif;letter-spacing:-.03em;padding:9px 0 11px;margin:0}
+#bw-email::placeholder{color:#999}
+#apoya .bw-url{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+#apoya .bw-check{margin:16px 0 0;display:flex;align-items:start;gap:11px;cursor:pointer;font:400 13px/1.45 Inter,Arial,sans-serif;color:#dedede;letter-spacing:0}
+#apoya .bw-check input{flex:0 0 19px;height:19px;width:19px;margin:0;accent-color:var(--cine-rojo);cursor:pointer}
+#apoya #bw-priv{margin:4px 0 17px 30px;padding:0;border:0;color:var(--cine-gris);font:400 13px/1.5 Inter,Arial,sans-serif;overflow-wrap:anywhere}
+#apoya #bw-priv summary{font:inherit;cursor:pointer;letter-spacing:0;display:list-item;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+#apoya #bw-datos{color:inherit;margin:5px 0 9px;font:inherit}
+#apoya a{color:white;text-decoration:underline;text-underline-offset:3px}
+#apoya #bw-enviar{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:15px 20px;width:100%;cursor:pointer;color:#090909;background:var(--cine-rojo);border-radius:0;border:none;font:600 19px/1.2 Inter,Arial,sans-serif;letter-spacing:-.04em}
+#apoya #bw-enviar span{font:400 26px/.8 Inter,Arial,sans-serif}
+#apoya #bw-enviar:hover{background:#fff}
+#apoya #bw-enviar:disabled{opacity:.68}
+#bw-respuesta:empty{display:none}
+#apoya #bw-respuesta,#apoya #bw-espera,#apoya #bw-demo{font:400 15px/1.4 Inter,Arial,sans-serif;letter-spacing:-.01em;padding:14px 0;margin:12px 0 0;border-top:1px solid #666;color:#eee}
+#apoya #bw-demo{font-size:13px;color:#ff948b;margin:0;border:0;padding:0 0 15px}
+#apoya #bw-respuesta{border-color:var(--cine-rojo)}
+#apoya :focus-visible,#bw-salto:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(max-width:850px){
+ #apoya{padding:125px 0 54px}
+ #apoya .bw-cine-grid{display:block}
+ #apoya .bw-escena{height:clamp(186px,57vw,350px);padding:6vw 5% 13px;background-position:50% 45%}
+ #apoya #cine-titulo{font-size:clamp(38px,11vw,75px)}
+ #apoya .bw-escena small{font-size:9px}
+ #apoya .bw-cine-info{padding:28px 0 0;width:90%;max-width:640px}
+ #apoya h3{font-size:clamp(34px,9vw,54px);margin:14px 0 17px}
+ #apoya h3 br{display:none}
+ #apoya .bw-gratis{margin:10px 0 20px}
+ #bw-salto{padding:16px 5%;font-size:15px}
+ #bw-salto span:first-child{letter-spacing:.065em;font-size:11px}
+ #bw-salto span:last-child{gap:7px}
+}
+#bw-salto{background:#ff4038}
+#apoya .bw-escena{flex-direction:column-reverse;padding-top:28px;padding-bottom:clamp(21px,3vw,60px);background-image:linear-gradient(180deg,#0007,transparent 32%,#0001 55%,#000c),url(media/avance08.webp)}
+@media(max-width:850px){#apoya .bw-escena{padding-top:16px;padding-bottom:22px}}
+@media(max-width:380px){#bw-salto{font-size:13px}#bw-salto span:first-child{font-size:10px}#bw-salto svg{width:18px}}
+#apoya #bw-tramitar{background:#ff4038;color:black;padding:16px;display:block;width:100%;margin:16px auto;font:600 17px/1.3 Inter,Arial,sans-serif}
+#apoya #bw-tramitar:hover{background:#fff}
+#apoya #bw-tramitar:disabled{opacity:.6}
+#apoya #bw-pregunta{font-size:20px;letter-spacing:-.03em}
+</style>
 </head>
 <body>
 <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
@@ -89,14 +153,14 @@
   <a class="brand" href="#inicio" aria-label="Bluewhale Project, inicio">BLUEWHALE</a>
   <div class="mast-right">
    <button id="bar-find" aria-label="Buscar en el archivo" title="Buscar" aria-expanded="false" aria-controls="finder"><svg class="ic" viewBox="0 0 24 24"><circle cx="10.3" cy="10.3" r="7.5"/><path d="m16 16 6 6"/></svg></button>
-   <button id="bar-saved" aria-label="Apoya la serie" title="Apoya la serie"><svg class="ic"><use href="#heart"/></svg></button>
+   <button id="bar-saved" aria-label="La película" title="La película"><svg class="ic"><use href="#heart"/></svg></button>
    <button id="sound-toggle" aria-pressed="false" aria-label="Activar sonido" title="Activar sonido"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span>Sonido</span></button>
    <a class="launch-room" href="#sala" aria-label="Sala de cintas" title="Sala de cintas"><svg class="ic"><use href="#tape"/></svg></a>
   </div>
  </div>
  <div class="drawer" id="drawer" hidden>
   <nav id="nav" aria-label="Principal" hidden>
-   <a href="#serie">Episodios</a><a href="#sala" class="launch-room">Sala de cintas</a><a href="#proceso">Cómo se hizo</a><a href="#personajes">Personajes del 08</a><a href="#pistas">El sonido del túnel</a><a href="#participa">Participa</a><a href="#casting">Casting</a><a href="#apoya">Apoya la serie</a><a href="#equipo">Contacto</a>
+   <a href="#serie">Episodios</a><a href="#sala" class="launch-room">Sala de cintas</a><a href="#proceso">Cómo se hizo</a><a href="#personajes">Personajes del 08</a><a href="#pistas">El sonido del túnel</a><a href="#participa">Participa</a><a href="#casting">Casting</a><a href="#apoya">La película</a><a href="#equipo">Contacto</a>
   </nav>
   <div id="finder" hidden><label for="query">Buscar en el archivo</label><input id="query" type="search" autocomplete="off" placeholder="Episodio, pista, escena…" aria-controls="results"><div id="results"></div></div>
  </div>
@@ -112,13 +176,14 @@
  </div>
   <div class="do">
    <button id="start" aria-label="Ver avance del episodio 08 · El sacrificio" title="Ver avance del episodio 08 · El sacrificio"><svg class="ic" viewBox="0 0 72 88"><path d="M6 4 68 44 6 84Z"/></svg><span>Ver avance del episodio 08 · El sacrificio</span></button>
-   <button id="hero-heart" aria-label="Apoya la serie" title="Apoya la serie"><svg class="ic" viewBox="0 0 100 90"><path d="M50 85 12 47C-15 17 20-12 44 10L50 17 56 10C80-12 115 17 88 47Z"/></svg></button>
+   <button id="hero-heart" aria-label="La película" title="La película"><svg class="ic" viewBox="0 0 100 90"><path d="M50 85 12 47C-15 17 20-12 44 10L50 17 56 10C80-12 115 17 88 47Z"/></svg></button>
   </div>
  <div class="cinema-index">
   <a href="#serie" class="cinema-down" aria-label="Explorar episodios"><svg class="ic" viewBox="0 0 48 78"><path d="M24 0v75M2 52l22 23 22-23"/></svg></a>
   <div class="film-switch"><button type="button" id="hear-intro" hidden><svg class="ic"><use href="#sound"/></svg>Activar sonido</button><span id="counter" aria-live="polite">EP. 08 &nbsp; / &nbsp; EL SACRIFICIO &nbsp; / &nbsp; AVANCE 00:04</span><button id="still-toggle" aria-label="Pausar el fondo" title="Pausar el fondo"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
  </div>
 </section>
+<a id="bw-salto" href="#apoya"><span>LA PELÍCULA</span><span id="bw-cta">Descubre el proyecto <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4L20 20M5 20H20V5"/></svg></span></a>
 <section class="chapter" id="serie">
  <div class="wrap">
   <div class="row"><h2><span class="num">01</span>La serie</h2>
@@ -362,23 +427,33 @@
   <p class="co-note preview">Prueba privada · Las teorías y los votos quedan en este dispositivo.</p>
  </div>
 </section>
-<section id="apoya" class="chapter">
- <div class="wrap">
-  <h2><span class="num">05</span>Apoya la serie</h2>
-  <div class="co-funding">
-   <div>
-    <span class="co-label">Campaña en preparación</span>
-    <h3>Ayúdanos a rodar<br>el próximo episodio.</h3>
-    <p>La próxima cinta empieza detrás de las cámaras. Sigue los preparativos del rodaje y entérate de cuándo se abre la campaña.</p>
-    <a class="btn red" href="https://www.instagram.com/bluewhale.project_/" target="_blank" rel="noopener noreferrer"><svg class="ic"><use href="#ig"/></svg>Seguir en Instagram<svg class="ic"><use href="#outside"/></svg></a>
-   </div>
-   <div class="co-expenses">
-    <h4>¿A qué destinaremos las aportaciones?</h4>
-    <div><svg class="ic"><use href="#clap"/></svg>Rodaje</div>
-    <div><svg class="ic"><use href="#split"/></svg>Efectos visuales</div>
-    <div><svg class="ic"><use href="#sound"/></svg>Sonido</div>
-    <p>Antes de que empiece la campaña podrás consultar el objetivo de financiación, el presupuesto y las condiciones. Aún no se admiten aportaciones.</p>
-   </div>
+<section id="apoya" class="chapter" aria-labelledby="cine-titulo">
+ <div class="bw-cine-grid">
+  <div class="bw-escena">
+   <h2 id="cine-titulo"><span>05</span>La película</h2>
+   <small>EP. 08 &nbsp; / &nbsp; EL SACRIFICIO</small>
+  </div>
+  <div class="bw-cine-info">
+   <p class="bw-lugar">CANARIAS &nbsp; / &nbsp; EN DESARROLLO</p>
+   <h3>De la serie <br>al cine.</h3>
+   <p class="bw-lead">Estamos preparando el primer largometraje de <strong>BLUEWHALE</strong>. Queremos rodarlo en Canarias.</p>
+   <p class="bw-gratis" hidden>Apúntate gratis para recibir el primer avance y seguir el rodaje desde dentro.</p>
+   <p id="bw-demo" hidden>Vista previa · Usa un correo ficticio. No se guarda ni se envía nada.</p>
+   <div id="bw-accion" hidden><p id="bw-pregunta"></p><button id="bw-tramitar" type="button">Confirmar mi correo</button></div>
+   <form id="bw-lista" method="post" hidden>
+    <label class="bw-label" for="bw-email">Correo electrónico</label>
+    <input id="bw-email" type="email" placeholder="tu@correo.com" required maxlength="254" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false">
+    <label class="bw-url" aria-hidden="true">Sitio web <input id="bw-website" type="text" autocomplete="off" tabindex="-1"></label>
+    <label class="bw-check"><input id="bw-ok" type="checkbox" required><span id="bw-texto"></span></label>
+    <details id="bw-priv">
+     <summary>Información sobre privacidad</summary>
+     <p id="bw-datos"></p>
+     <a id="bw-politica" hidden target="_blank" rel="noopener noreferrer">Política de privacidad ↗</a>
+    </details>
+    <button id="bw-enviar" type="submit">Avísame <span aria-hidden="true">→</span></button>
+   </form>
+   <p id="bw-respuesta" role="status" aria-live="polite"></p>
+   <div id="bw-espera">Pronto podrás apuntarte a la lista de la película. <a href="https://www.instagram.com/bluewhale.project_/" target="_blank" rel="noopener noreferrer">Sigue los preparativos en Instagram ↗</a></div>
   </div>
  </div>
 </section>
@@ -412,11 +487,12 @@
      <p class="preview">En esta prueba, puedes ensayar la revisión y retirar tu texto en «Mis teorías». Nada se publica ni se envía al equipo.</p>
     </details>
     <details>
-     <summary>¿Qué pasa si no se alcanza el objetivo?</summary>
-     <p>La campaña aún no ha empezado. Antes de abrirla, el equipo explicará quién recibirá las aportaciones y cómo se gestionarán las devoluciones si no se alcanza el objetivo.</p>
+     <summary>¿Qué recibiré si me apunto a la lista de la película?</summary>
+     <p>Te enviaremos avances de BLUEWHALE y novedades del rodaje. Para recibirlos, tendrás que confirmar tu correo. Podrás darte de baja en cada envío.</p>
     </details>
     <details id="co-privacy">
      <summary>Privacidad y datos guardados</summary>
+     <p>Los avisos de la película son opcionales e independientes del casting. Solo las altas confirmadas recibirán novedades. Puedes darte de baja desde cada aviso. <a href="privacidad.html">Privacidad de la lista ↗</a></p>
      
      <p class="preview">Las teorías y el voto de prueba se guardan en este navegador. Si borras los datos del sitio también se eliminan.</p>
      <p>La sala guarda tus hallazgos y tus dibujos en este navegador. Puedes reiniciar el juego desde la ayuda y borrar los trazos de cada superficie en «Pintar».</p><p>La propuesta de colaboración se prepara en tu dispositivo. Si decides mandarla por Instagram, se aplican las condiciones de esa plataforma.</p>
@@ -655,6 +731,103 @@
  });
  if(window.ResizeObserver)new ResizeObserver(measure).observe(stage);
  else window.addEventListener('resize',measure);
+})();
+</script>
+<script id="bw-cine">
+(() => {
+ 'use strict';
+ // URL pública de la función en Supabase. Nunca pegues claves aquí.
+ const BW_LISTA_URL = "";
+ const $ = id => document.getElementById('bw-'+id);
+ const form=$('lista'), submit=$('enviar'), waiting=$('espera'), status=$('respuesta');
+ const demoLocal=location.protocol==='file:';
+ const via=new URLSearchParams(location.search).get('utm_source');
+ const source=['instagram','youtube'].includes(via)?via:'web';
+ const preview={
+  enabled:true, demo:true, controller:'THE SIGNAL 444', contact:'luciano@lindafilms.com',
+  consentText:'Quiero recibir por correo avances y novedades de la película BLUEWHALE. Puedo darme de baja cuando quiera.'
+ };
+ const base=BW_LISTA_URL.trim().replace(/\/+$/,'');
+ let endpoint='';
+ async function request(values){
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+   try {
+    const r=await fetch(endpoint,{method:values?'POST':'GET',signal:controller.signal,
+     credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+     ...(values?{body:JSON.stringify(values),headers:{'Content-Type':'application/json'}}:{})});
+    const result=await r.json();
+    if(!r.ok) return {error:result.error||'No se ha podido tramitar la solicitud. Inténtalo más tarde.'};
+    return result;
+   } finally {clearTimeout(timeout)}
+ }
+ async function start(){
+  if(!demoLocal){
+   if(!/^https:\/\/[a-z\d-]+\.supabase\.co\/functions\/v1\/bw-lista$/.test(base))return;
+   endpoint=base;
+   const receipt=location.hash.match(/^#(confirmar|baja)=([0-9a-f]{64})$/);
+   if(new URLSearchParams(location.search).get('bw')==='1'||receipt){
+    history.replaceState(null,'',location.pathname+'#apoya');
+    waiting.hidden=true;
+    document.querySelector('#apoya .bw-gratis').hidden=true;
+    document.querySelector('#apoya .bw-lead').hidden=true;
+    const jump=()=>document.getElementById('apoya').scrollIntoView({behavior:'instant'});
+    jump();if(document.readyState!=='complete')window.addEventListener('load',jump,{once:true});
+    if(!receipt){status.textContent='Enlace incompleto. Abre otra vez el enlace del correo o escribe a luciano@lindafilms.com.';return;}
+    const action=receipt[1],confirming=action==='confirmar',cta=$('tramitar');
+    $('pregunta').textContent=confirming?'¿Quieres recibir avances y novedades de la película BLUEWHALE?':'¿Quieres dejar de recibir avisos de la película?';
+    cta.textContent=confirming?'Confirmar mi correo':'Darme de baja';
+    $('accion').hidden=false;
+    cta.addEventListener('click',async()=>{
+      cta.disabled=true;status.textContent='Un momento…';
+      try{
+       const reply=await request({action,token:receipt[2]});
+       if(!reply.ok){status.textContent=reply.error||'Revisa el enlace del correo.';return;}
+       $('accion').hidden=true;
+       status.textContent=confirming?'Correo confirmado. Recibirás los avances de la película.':'Tu dirección ya no está en la lista.';
+      }catch{status.textContent='Vuelve a intentarlo o escribe a luciano@lindafilms.com.';}
+      finally{cta.disabled=false}
+    });
+    return;
+   }
+  }
+  const config=demoLocal?preview:await request();
+  if(!config?.enabled || !config.consentText)return;
+  if(config.demo){
+   $('demo').hidden=false;
+   $('datos').textContent='Ejemplo para THE SIGNAL 444 · luciano@lindafilms.com. En esta vista previa los datos se quedan en la pantalla.';
+  }else{
+   if(!config.controller||!config.contact||!config.privacy||new URL(config.privacy).protocol!=='https:')return;
+   $('datos').textContent='Responsable del tratamiento: '+config.controller+'. Usamos tu correo, el canal de origen y el registro de tu consentimiento para enviarte estos avisos. Puedes retirar tu consentimiento, solicitar acceso, rectificación o supresión y ejercer otros derechos en '+config.contact+'.';
+   $('politica').href=config.privacy;
+   $('politica').hidden=false;
+  }
+  $('texto').textContent=config.consentText;
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();
+   if(submit.disabled||!form.reportValidity())return;
+   const address=$('email').value.trim();
+   if(!/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(address)){
+     status.textContent='Comprueba que el correo está completo.';$('email').focus();return;
+   }
+   const data={email:address,consent:$('ok').checked,website:$('website').value,source};
+   submit.disabled=true;
+   status.textContent='Un momento…';
+   try{
+    const response=config.demo?{ok:true,demo:true}:await request(data);
+    if(!response?.ok){
+     status.textContent=response?.error||'No se ha podido completar la solicitud. Vuelve a intentarlo en unos minutos.';return;
+    }
+    form.reset();
+    status.textContent=response.demo?'Prueba completada. Cuando la lista esté activa, este paso pedirá confirmar el correo. No se ha guardado ni enviado nada.':'Revisa tu bandeja de entrada. Si es tu primera alta, abre el enlace y confirma tu correo antes de 24 horas. Si ya lo confirmaste, no necesitas hacer nada más.';
+    if(!response.demo)form.hidden=true;
+   }catch{
+    status.textContent='No hemos podido comprobar el envío. Revisa tu correo antes de volver a intentarlo.';
+   }finally{submit.disabled=false}
+  });
+  document.querySelector('#apoya .bw-gratis').hidden=false;
+  waiting.hidden=true;form.hidden=false;
+ }
+ start().catch(()=>{waiting.textContent='No se ha podido abrir la lista. Recarga la página o vuelve a intentarlo más tarde.'});
 })();
 </script>
 </body>
